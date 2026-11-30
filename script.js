@@ -24,6 +24,9 @@ const customColorPanel = document.getElementById("customColorPanel");
 const hueSlider = document.getElementById("hueSlider");
 const lightSlider = document.getElementById("lightSlider");
 
+const cropMask = document.getElementById("cropMask");
+const cropGuide = document.getElementById("cropGuide");
+
 const photosContainer = document.getElementById("photosContainer");
 const faqPanel = document.getElementById("faqPanel");
 const helpMenu = document.getElementById("helpMenu");
@@ -109,6 +112,15 @@ document.querySelectorAll(".help-back").forEach(button => {
     });
 });
 
+faqPanel.addEventListener("toggle", event => {
+    if (event.newState === "open") return;
+    faqView.hidden = true;
+    requestFrameView.hidden = true;
+    helpMenu.hidden = false;
+    faqPanel.classList.add("is-menu");
+    closeTopicOptions();
+});
+
 requestFrameForm.addEventListener("submit", async event => {
     event.preventDefault();
 
@@ -155,7 +167,43 @@ requestFrameForm.addEventListener("submit", async event => {
 let currentFrameColor = "#ffffff";
 let currentFramePattern = null;
 
-let layout = 1;
+/* =========================================================
+   LAYOUTS
+   ratio       : lebar / tinggi tiap foto (juga bentuk jendela crop)
+   cols        : jumlah kolom grid di strip
+   stripWidth  : lebar strip di panel kanan (px)
+   radius      : sudut foto (0 = kotak)
+   ========================================================= */
+const LAYOUTS = {
+    // ===== layout lama =====
+    1: { label: "1 Foto", count: 1, ratio: 16 / 9, cols: 1, stripWidth: 180, radius: 8 },
+    2: { label: "2 Foto", count: 2, ratio: 16 / 9, cols: 1, stripWidth: 180, radius: 8 },
+    3: { label: "3 Foto", count: 3, ratio: 16 / 9, cols: 1, stripWidth: 180, radius: 8 },
+    4: { label: "4 Foto", count: 4, ratio: 16 / 9, cols: 1, stripWidth: 180, radius: 8 },
+    6: { label: "6 Foto", count: 6, ratio: 16 / 9, cols: 2, stripWidth: 220, radius: 8 },
+
+    // ===== 2 foto =====
+    "2v-sq": { label: "2 Foto Square",    count: 2, ratio: 4 / 3, cols: 1, stripWidth: 190, radius: 0 },
+    "2v-rd": { label: "2 Foto Rounded",   count: 2, ratio: 4 / 3, cols: 1, stripWidth: 190, radius: 8 },
+    "2h":    { label: "2 Foto Wide",      count: 2, ratio: 4 / 3, cols: 2, stripWidth: 280, radius: 8 },
+
+    // ===== 3 foto =====
+    "3v-sq": { label: "3 Foto Square",    count: 3, ratio: 4 / 3, cols: 1, stripWidth: 190, radius: 0 },
+    "3v-rd": { label: "3 Foto Rounded",   count: 3, ratio: 4 / 3, cols: 1, stripWidth: 190, radius: 8 },
+    "3p":    { label: "3 Foto Portrait",  count: 3, ratio: 6 / 7, cols: 1, stripWidth: 160, radius: 8 },
+    "3h":    { label: "3 Foto Landscape", count: 3, ratio: 6 / 5, cols: 3, stripWidth: 320, radius: 8 },
+
+    // ===== 4 foto =====
+    "4v-sq": { label: "4 Foto Square",    count: 4, ratio: 4 / 3, cols: 1, stripWidth: 180, radius: 0 },
+    "4v-rd": { label: "4 Foto Rounded",   count: 4, ratio: 4 / 3, cols: 1, stripWidth: 180, radius: 8 },
+
+    // ===== 6 foto =====
+    "6-sq":  { label: "6 Foto Square",    count: 6, ratio: 4 / 3, cols: 2, stripWidth: 240, radius: 0 },
+    "6-rd":  { label: "6 Foto Rounded",   count: 6, ratio: 4 / 3, cols: 2, stripWidth: 240, radius: 8 }
+};
+
+let currentLayout = LAYOUTS[1];
+
 let timer = 0;
 let currentFilter = "none";
 let currentHeadEffect = "none";
@@ -274,7 +322,6 @@ function playShutterSound() {
 
 function isIOS() {
 
-   
     return (
         /iP(hone|od|ad)/.test(navigator.userAgent) ||
         (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
@@ -578,7 +625,9 @@ async function startCamera() {
     }
 
     try {
-
+                if (cameraStream) {
+            cameraStream.getTracks().forEach(track => track.stop());
+        }
         const preferredConstraints = {
             video: {
                 facingMode: "user",
@@ -612,6 +661,7 @@ async function startCamera() {
 
         video.onloadedmetadata = () => {
             video.play().then(() => {
+                updateCropGuide();
                 if (currentHeadEffect !== "none") startFaceEffectLoop();
             }).catch(error => {
                 console.error("Camera playback error:", error);
@@ -666,18 +716,19 @@ startCamera();
 
 function updateFrameDropdownClearance() {
 
-    const frameMenu = document.getElementById("frameMenu");
     const container = document.querySelector(".container");
 
-    if (!frameMenu || !container) return;
+    if (!container) return;
 
-    const isOpen = frameMenu.style.display === "block";
-    container.classList.toggle("dropdown-open", isOpen);
+    const openMenu = Array.from(document.querySelectorAll(".dropdown"))
+        .find(menu => menu.style.display === "block");
+
+    container.classList.toggle("dropdown-open", Boolean(openMenu));
     container.style.removeProperty("margin-bottom");
 
-    if (!isOpen) return;
+    if (!openMenu) return;
 
-    const menuBottom = frameMenu.getBoundingClientRect().bottom;
+    const menuBottom = openMenu.getBoundingClientRect().bottom;
     const containerBottom = container.getBoundingClientRect().bottom;
     const clearance = Math.max(0, menuBottom - containerBottom + 20);
 
@@ -738,8 +789,10 @@ function positionHeadEffectMenu() {
 window.addEventListener("resize", () => {
     updateFrameDropdownClearance();
     positionHeadEffectMenu();
+    updateCropGuide();
+    fitStripPreview();
 });
-window.addEventListener("scroll", positionHeadEffectMenu, true);
+window.addEventListener("load", fitStripPreview);
 
 
 window.addEventListener("click", function (e) {
@@ -750,19 +803,101 @@ window.addEventListener("click", function (e) {
 
 });
 
+/* =========================================================
+   PREVIEW STRIP: otomatis mengecil agar muat di layar
+   ========================================================= */
+const STRIP_PAD = 8;            // padding .strip (px, tiap sisi)
+const STRIP_GAP = 6;            // jarak antar foto
+const STRIP_LOGO_W = 0.60;      // lebar logo relatif lebar konten strip
+const STRIP_LOGO_MARGIN = 8;    // margin-top logo
+const STRIP_BOTTOM_SPACE = 28;  // tinggi .strip::after
+const STRIP_MAX_FIT = 1;         // ukuran normal, tidak pernah dibesarkan
+const STRIP_MIN_FIT = 0.8;       // paling kecil 80%
+const STRIP_RESERVED_BELOW = 72; // ruang untuk tombol JPG/GIF + jarak
 
-//layout
-function setLayout(val) {
+let stripLayout = LAYOUTS[1]; // layout yang dipakai strip saat ini
+function fitStripPreview() {
+    if (!strip) return;
 
-    layout = val;
+    // Di HP panel kanan berada di bawah panel kamera: cukup kecilkan sedikit.
+    if (window.matchMedia("(max-width: 768px)").matches) {
+        strip.style.setProperty("--strip-fit", "1");
+        return;
+    }
 
-    if (![1, 2, 3, 4, 6].includes(layout)) return;
+    const { cols, ratio, count } = photos.length ? stripLayout : currentLayout;
+    const rows = Math.ceil(count / cols);
+    const pad = STRIP_PAD * 2;
+    const logo = document.getElementById("logoStrip");
+    const logoRatio = logo && logo.naturalWidth
+        ? logo.naturalHeight / logo.naturalWidth
+        : 0.3;
 
-    document.getElementById("layoutLabel").innerText = "Layout: " + layout + " Foto";
+    // Tinggi strip = k * lebar + c
+    const k = rows / (cols * ratio) + STRIP_LOGO_W * logoRatio;
+    const c = pad
+        - rows * (pad + STRIP_GAP * (cols - 1)) / (cols * ratio)
+        + (rows - 1) * STRIP_GAP
+        + STRIP_LOGO_MARGIN
+        - STRIP_LOGO_W * pad * logoRatio
+        + STRIP_BOTTOM_SPACE;
+
+    const top = strip.getBoundingClientRect().top + window.scrollY;
+    const available = window.innerHeight - top - STRIP_RESERVED_BELOW;
+    const fit = (available - c) / (k * 180);
+
+    strip.style.setProperty(
+        "--strip-fit",
+        Math.max(STRIP_MIN_FIT, Math.min(STRIP_MAX_FIT, fit)).toFixed(3)
+    );
+}
+/* =========================================================
+   LAYOUT + CROP GUIDE
+   ========================================================= */
+const GUIDE_FILL = 0.92; // jendela crop memenuhi 92% area preview
+
+// Ukuran jendela crop (px, dalam koordinat preview) sesuai rasio layout aktif
+function getGuideSize() {
+    const W = video.clientWidth || cropMask.clientWidth;
+    const H = video.clientHeight || cropMask.clientHeight;
+    const ratio = currentLayout.ratio;
+
+    let gh = H * GUIDE_FILL;
+    let gw = gh * ratio;
+
+    if (gw > W * GUIDE_FILL) {
+        gw = W * GUIDE_FILL;
+        gh = gw / ratio;
+    }
+
+    return { W, H, gw, gh };
+}
+
+function updateCropGuide() {
+    if (!cropMask || !cropGuide) return;
+
+    const { gw, gh } = getGuideSize();
+    
+    cropGuide.style.width = `${gw}px`;
+    cropGuide.style.height = `${gh}px`;
+}
+
+function setLayout(id) {
+
+    if (!LAYOUTS[id]) return;
+
+    currentLayout = LAYOUTS[id];
+
+    document.getElementById("layoutLabel").innerText = "Layout: " + currentLayout.label;
+
+    updateCropGuide();
+    fitStripPreview();
 
     closeAllDropdowns();
 
 }
+
+setLayout(1);
 
 
 //filter
@@ -827,7 +962,7 @@ function applyFramePreview() {
         strip.style.backgroundImage =
             `url("${currentFramePattern}")`;
 
-        
+
         strip.style.backgroundRepeat = "no-repeat";
 
         strip.style.backgroundSize = "cover";
@@ -952,8 +1087,10 @@ function toggleCustomColorPanel(event) {
     const isOpen =
         customColorPanel.style.display === "flex";
 
-    customColorPanel.style.display =
+        customColorPanel.style.display =
         isOpen ? "none" : "flex";
+
+    updateFrameDropdownClearance();
 
 }
 
@@ -1007,29 +1144,27 @@ captureBtn.onclick = async () => {
     }
 
     const sessionId = ++captureSessionId;
-    const captureCount = layout;
+    const captureCount = currentLayout.count;
     photosContainer.innerHTML = "";
 
-    strip.classList.remove(
-        "show",
-        "grid-6"
-    );
+    strip.classList.remove("show");
     clearPrintAnimation();
 
     photos = [];
-
+    stripLayout = currentLayout;
     strip.appendChild(document.getElementById("logoStrip"));
 
-    captureBtn.disabled = true;
-    layoutBtn.disabled = true;
+        setControlsLocked(true);
 
 
 
     applyFramePreview();
 
-    if (layout === 6) {
-        strip.classList.add("grid-6");
-    }
+    strip.style.setProperty("--cols", currentLayout.cols);
+    strip.style.setProperty("--strip-w", `${currentLayout.stripWidth}px`);
+    strip.style.setProperty("--radius", `${currentLayout.radius}px`);
+    
+    fitStripPreview();
 
     try {
 
@@ -1099,8 +1234,7 @@ captureBtn.onclick = async () => {
 
     finally {
 
-        captureBtn.disabled = false;
-        layoutBtn.disabled = false;
+        setControlsLocked(false);
 
     }
 
@@ -1223,27 +1357,31 @@ function capture() {
 
     const vw = video.videoWidth;
     const vh = video.videoHeight;
+        if (!vw || !vh) throw new Error("Video belum siap.");
 
-    const targetRatio = 16 / 9;
+    // Area video yang terlihat di preview (object-fit: cover)
+    const { W, H, gw } = getGuideSize();
+    const boxRatio = W / H;
 
-    let sx, sy, sw, sh;
+    let visW, visH;
 
-    if (vw / vh > targetRatio) {
+    if (vw / vh > boxRatio) {
 
-        sh = vh;
-        sw = vh * targetRatio;
-        sx = (vw - sw) / 2;
-        sy = 0;
+        visH = vh;
+        visW = vh * boxRatio;
 
     } else {
 
-       
-        sw = vw;
-        sh = vw / targetRatio;
-        sx = 0;
-        sy = (vh - sh) / 2;
+        visW = vw;
+        visH = vw / boxRatio;
 
     }
+
+    // Jendela guide diterjemahkan ke koordinat video asli
+    const sw = visW * (gw / W);
+    const sh = sw / currentLayout.ratio;
+    const sx = (vw - sw) / 2;
+    const sy = (vh - sh) / 2;
 
     canvas.width = sw;
     canvas.height = sh;
@@ -1370,11 +1508,18 @@ function loadFaceLandmarker() {
         faceLandmarkerPromise = (async () => {
             const vision = await import(FACE_LANDMARKER_MODULE_URL);
             const files = await vision.FilesetResolver.forVisionTasks(FACE_LANDMARKER_WASM_URL);
-            faceLandmarker = await vision.FaceLandmarker.createFromOptions(files, {
-                baseOptions: { modelAssetPath: FACE_LANDMARKER_MODEL_URL },
-                runningMode: "VIDEO",
-                numFaces: 5
-            });
+                        const createLandmarker = delegate =>
+                vision.FaceLandmarker.createFromOptions(files, {
+                    baseOptions: { modelAssetPath: FACE_LANDMARKER_MODEL_URL, delegate },
+                    runningMode: "VIDEO",
+                    numFaces: 5
+                });
+            try {
+                faceLandmarker = await createLandmarker("GPU");
+            } catch (gpuError) {
+                console.warn("GPU delegate gagal, pakai CPU:", gpuError);
+                faceLandmarker = await createLandmarker("CPU");
+            }
             return faceLandmarker;
         })().catch(error => {
             faceLandmarkerPromise = null;
@@ -1798,11 +1943,10 @@ function randomBetween(minimum, maximum) {
 
 //   COUNTDOWN
 
+let cancelActiveCountdown = null;
 
 function countdown(sec) {
-
     return new Promise(resolve => {
-
         if (!countdownRingEl.childElementCount) {
             for (let index = 0; index < 48; index++) {
                 const tick = document.createElement("span");
@@ -1816,6 +1960,16 @@ function countdown(sec) {
         const ticks = Array.from(countdownRingEl.children);
         const startTime = performance.now();
         let lastAnnouncedRemaining = null;
+
+        const finish = () => {
+            clearInterval(int);
+            cancelActiveCountdown = null;
+            countdownEl.classList.remove("is-active");
+            countdownNumberEl.textContent = "";
+            ticks.forEach(tick => tick.classList.remove("is-active"));
+            resolve();
+        };
+
         const renderCountdown = () => {
             const elapsed = performance.now() - startTime;
             const remaining = sec - Math.floor(elapsed / 1000);
@@ -1828,26 +1982,18 @@ function countdown(sec) {
             ticks.forEach((tick, index) => {
                 tick.classList.toggle("is-active", index >= clearedTickCount);
             });
-
             return remaining;
         };
 
         countdownEl.classList.add("is-active");
         renderCountdown();
         const int = setInterval(() => {
-            if (renderCountdown() <= 0) {
-                clearInterval(int);
-                countdownEl.classList.remove("is-active");
-                countdownNumberEl.textContent = "";
-                ticks.forEach(tick => tick.classList.remove("is-active"));
-                resolve();
-            }
+            if (renderCountdown() <= 0) finish();
         }, 16);
 
+        cancelActiveCountdown = finish;
     });
-
 }
-
 
 
 function wait(ms) {
@@ -1959,7 +2105,7 @@ async function drawFrameBackground(ctx, width, height) {
 }
 
 
-//   CREATE PHOTO STRIP 
+//   CREATE PHOTO STRIP
 
 async function createStrip() {
     const displayedPhotoImgs = Array.from(photosContainer.querySelectorAll("img"));
@@ -2067,7 +2213,7 @@ function downloadDataUrl(dataUrl, filename, preOpenedWindow) {
 
     if (isIOS()) {
 
-     
+
         let blobUrl;
 
         try {
@@ -2280,14 +2426,10 @@ downloadGIF.onclick = async () => {
                 );
 
 
-            if (i === 0) {
-
-                firstWidth =
-                    img.width;
-
-                firstHeight =
-                    img.height;
-
+                if (i === 0) {
+                const gifScale = Math.min(1, 480 / img.width);
+                firstWidth = Math.round(img.width * gifScale);
+                firstHeight = Math.round(img.height * gifScale);
             }
 
 
@@ -2395,14 +2537,12 @@ downloadGIF.onclick = async () => {
 resetBtn.onclick = () => {
 
     captureSessionId++;
+    if (cancelActiveCountdown) cancelActiveCountdown();
     photos = [];
 
     strip.appendChild(document.getElementById("logoStrip"));
     photosContainer.innerHTML = "";
-    strip.classList.remove(
-        "show",
-        "grid-6"
-    );
+    strip.classList.remove("show");
     clearPrintAnimation();
 
     setFrameColor("#ffffff", "White");
@@ -2418,6 +2558,13 @@ resetBtn.onclick = () => {
 
 };
 
+function setControlsLocked(locked) {
+        [layoutBtn, filterBtn, headEffectBtn, timerBtn, downloadJPG, downloadGIF].forEach(btn => {
+        btn.disabled = locked;
+    });
+    captureBtn.disabled = locked;
+    if (locked) closeAllDropdowns();
+}
 
 window.addEventListener("pagehide", () => {
 
@@ -2427,6 +2574,10 @@ window.addEventListener("pagehide", () => {
 
     }
 
+});
+
+window.addEventListener("pageshow", event => {
+    if (event.persisted) startCamera();
 });
 
 const delegatedActions = new Map([
