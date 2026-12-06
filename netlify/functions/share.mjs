@@ -9,7 +9,8 @@ const htmlResponse = (html, status = 200) =>
         headers: {
             "Content-Type": "text/html; charset=utf-8",
             "Cache-Control": "no-store",
-            "X-Robots-Tag": "noindex"
+            "X-Robots-Tag": "noindex",
+            "Vary": "User-Agent"
         }
     });
 
@@ -46,12 +47,12 @@ const shell = (body) => `<!DOCTYPE html>
     opacity:.8;
   }
   body::before{
-    width:280px;height:280px;
+    width:260px;height:260px;
     top:-60px;left:-80px;
     background:#c4a8f0;
   }
   body::after{
-    width:320px;height:320px;
+    width:300px;height:300px;
     bottom:-90px;right:-100px;
     background:#e2b6f2;
   }
@@ -60,51 +61,54 @@ const shell = (body) => `<!DOCTYPE html>
   .card{
     position:relative;
     width:100%;
-    max-width:360px;
-    padding:28px 20px 22px;
+    max-width:290px;
+    padding:22px 16px 18px;
     text-align:center;
-    border-radius:28px;
+    border-radius:24px;
     background:linear-gradient(135deg,rgba(214,194,250,.55),rgba(236,226,252,.22));
     border:1px solid rgba(255,255,255,.65);
     box-shadow:
-      0 8px 32px rgba(100,70,170,.28),
+      0 8px 28px rgba(100,70,170,.26),
       inset 0 1px 0 rgba(255,255,255,.8);
     -webkit-backdrop-filter:blur(20px) saturate(170%);
     backdrop-filter:blur(20px) saturate(170%);
   }
 
-  h1{font-size:1.3rem;margin:0 0 4px}
-  .subtitle{margin:0 0 16px;font-size:.9rem;opacity:.75}
-  .desc{margin:0 0 18px;font-size:.88rem;line-height:1.5;opacity:.85}
+  h1{font-size:1.05rem;margin:0 0 3px}
+  .subtitle{margin:0 0 12px;font-size:.78rem;opacity:.75}
+  .desc{margin:0 0 14px;font-size:.76rem;line-height:1.45;opacity:.85}
   p{margin:0}
 
   img,video{
     display:block;
     max-width:100%;
-    max-height:60dvh;
-    margin:0 auto 16px;
-    border-radius:16px;
-    border:6px solid rgba(255,255,255,.85);
-    box-shadow:0 6px 20px rgba(100,70,170,.2);
+    max-height:42dvh;
+    margin:0 auto 12px;
+    border-radius:12px;
+    border:4px solid rgba(255,255,255,.85);
+    box-shadow:0 5px 16px rgba(100,70,170,.2);
   }
 
   /* Tombol glass lilac */
   .btn{
     display:block;
-    padding:14px;
+    padding:11px;
     border-radius:999px;
+    font-size:.85rem;
     background:rgba(178,150,232,.9);
     border:1px solid rgba(255,255,255,.7);
     color:#2a1f45;
     font-weight:700;
     text-decoration:none;
-    box-shadow:0 4px 14px rgba(100,70,170,.3),inset 0 1px 0 rgba(255,255,255,.7);
+    box-shadow:0 4px 12px rgba(100,70,170,.3),inset 0 1px 0 rgba(255,255,255,.7);
     transition:background .2s ease,transform .2s ease;
   }
   .btn:hover{background:rgba(160,128,224,.95)}
   .btn:active{transform:scale(.97)}
 
-  small{display:block;margin-top:12px;opacity:.65;line-height:1.4}
+  small{display:block;margin-top:10px;font-size:.68rem;opacity:.65;line-height:1.4}
+  .btn + small{margin-top:10px}
+  .desc + small{margin-top:0}
 
   @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
     .card{background:rgba(240,232,253,.92)}
@@ -163,17 +167,38 @@ export default async (req, context) => {
 
     const { type, filename } = entry.metadata;
     const raw = `/d/${id}/raw`;
-    const preview = type.startsWith("video/")
+
+    const isVideo = type.startsWith("video/");
+    const isGif = type === "image/gif";
+    const label = isVideo ? "live photo" : isGif ? "GIF" : "photo";
+
+    // Deteksi iPhone / iPad / iPod dari User-Agent
+    const ua = req.headers.get("user-agent") || "";
+    const isIOS = /iPhone|iPad|iPod/i.test(ua);
+
+    const preview = isVideo
         ? `<video src="${raw}" autoplay loop muted playsinline controls></video>`
-        : `<img src="${raw}" alt="Your wednbOOth result">`;
+        : `<img src="${raw}" alt="Your wednbOOth ${label}">`;
+
+    // iOS + gambar (foto/GIF): tanpa tombol, pakai press & hold.
+    // Video tidak bisa di-press & hold, jadi tombol tetap ditampilkan.
+    const hideButton = isIOS && !isVideo;
+
+    const button = hideButton
+        ? ""
+        : `<a class="btn" href="${raw}?dl=1" download="${filename}">Download</a>`;
+
+    const note = hideButton
+        ? `<small>Press &amp; hold the image, then choose "Save to Photos".</small>`
+        : `<small>Your photos will be available for 24 hours.</small>`;
 
     return htmlResponse(shell(`
-        <h1>Your photo is ready! ♡</h1>
+        <h1>Your ${label} is ready! ♡</h1>
         <p class="subtitle">Your memories, beautifully captured</p>
         ${preview}
-        <p class="desc">Your photobooth memories are ready to go! Save your photo and keep this little happiness with you</p>
-        <a class="btn" href="${raw}?dl=1" download="${filename}">Download</a>
-        <small>On iPhone: press &amp; hold the image, then choose "Save to Photos".</small>
+        <p class="desc">Your photobooth memories are ready to go! Save your ${label} and keep this little happiness with you</p>
+        ${button}
+        ${note}
     `));
 };
 
