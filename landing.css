@@ -5,7 +5,7 @@
   --font:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;
 }
 *{box-sizing:border-box;margin:0}
-html{scroll-behavior:smooth;scroll-padding-top:72px}
+html{font-size:90%;scroll-behavior:smooth;scroll-padding-top:72px}
 body{font-family:var(--font);color:var(--ink);background:linear-gradient(160deg,#f7d5db 0%,#ecdcf4 52%,#dcc6ec 100%) fixed;line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:hidden}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:url("inii.png") center/cover no-repeat;opacity:.55;pointer-events:none}
 a{color:inherit}
@@ -172,6 +172,12 @@ footer span{color:var(--hot)}
   .faq .wrap{grid-template-columns:1fr}
   .nav-links a:not(.btn){display:none}
   footer .wrap{flex-direction:column;justify-content:center;text-align:center}
+}
+@media (min-width:901px) and (max-height:760px){
+  .stage::before{width:min(42vh,340px,85%)}
+  .strip{width:min(220px,20vh,50vw);padding:12px 12px 32px;gap:8px}
+  .count{width:68px;height:68px;font-size:2rem}
+  .sticker{border-width:2px;padding:6px 14px}
 }
 @media (max-width:520px){.tile{width:128px;height:176px}.paper.p4{width:50px}.paper.p6{width:96px}}
 @media (prefers-reduced-motion:reduce){

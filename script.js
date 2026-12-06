@@ -1,3 +1,9 @@
+const userAgentData = navigator.userAgentData;
+const isPhoneDevice = userAgentData && typeof userAgentData.mobile === "boolean"
+    ? userAgentData.mobile
+    : /iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent);
+document.documentElement.classList.toggle("phone-device", isPhoneDevice);
+
 const video = document.getElementById("video");
 const cameraBox = document.querySelector(".camera-box");
 const strip = document.getElementById("strip");
@@ -12,11 +18,23 @@ const filterBtn = document.getElementById("filterBtn");
 const timerBtn = document.getElementById("timerBtn");
 const frameBtn = document.getElementById("frameBtn");
 const headEffectCanvas = document.getElementById("headEffectCanvas");
+const retroPreviewCanvas = document.getElementById("retroPreviewCanvas");
+const retroPreviewMirrorCanvas = document.createElement("canvas");
 const headEffectBtn = document.getElementById("headEffectBtn");
 const printAnimationViewport = document.getElementById("printAnimationViewport");
 
-const downloadJPG = document.getElementById("downloadJPG");
-const downloadGIF = document.getElementById("downloadGIF");
+const downloadSelected = document.getElementById("downloadSelected");
+const downloadLabel = document.getElementById("downloadLabel");
+const formatButtons = Array.from(document.querySelectorAll(".format-option"));
+const resultPlaceholder = document.getElementById("resultPlaceholder");
+const photoPreview = document.getElementById("photoPreview");
+const livePhotoStrip = document.getElementById("livePhotoStrip");
+const livePhotoVideos = document.getElementById("livePhotoVideos");
+const gifPreviewContainer = document.getElementById("gifPreviewContainer");
+const gifPreview = document.getElementById("gifPreview");
+const gifFramePreview = document.getElementById("gifFramePreview");
+const gifFrameToolbar = document.getElementById("gifFrameToolbar");
+const gifFrameButtons = Array.from(document.querySelectorAll(".gif-frame-option"));
 const resetBtn = document.getElementById("reset");
 
 const customColorSwatch = document.getElementById("customColorSwatch");
@@ -209,6 +227,19 @@ let currentFilter = "none";
 let currentHeadEffect = "none";
 let photos = [];
 let photoCount = 0;
+let currentResultFormat = "photo";
+let livePhotoClips = [];
+let livePhotoPlaybackToken = 0;
+let livePhotoSyncFrame = null;
+let gifDataUrl = null;
+let selectedGifFrame = "none";
+let cachedGifFrame = null;
+let cachedFramedGifDataUrl = null;
+let livePhotoRecorder = null;
+let livePhotoStopTimer = null;
+let livePhotoDrawFrame = null;
+let livePhotoUsesRetroPreviewCanvas = false;
+let retroPreviewFrame = null;
 let captureSessionId = 0;
 let activePrintAnimation = null;
 let activePrintCanvas = null;
@@ -349,32 +380,10 @@ const filterCSSMap = {
     bright: "brightness(150%)",
     contrast: "contrast(120%)",
     vintage: "sepia(50%) brightness(105%) contrast(110%)",
+    retro: "brightness(116%) contrast(82%) saturate(90%) sepia(25%) hue-rotate(350deg) blur(0.35px)",
     soft: "blur(2px) brightness(130%)",
     noise: "none"
 };
-
-
-
-function initFilterPreviews() {
-
-    document
-        .querySelectorAll(".preview-box[data-filter]")
-        .forEach(box => {
-
-            const key = box.dataset.filter;
-
-            const value = filterCSSMap[key] || "none";
-
-            box.style.filter = value;
-            box.style.webkitFilter = value;
-
-        });
-
-}
-
-initFilterPreviews();
-
-
 
 function supportsCanvasFilter() {
 
@@ -536,6 +545,89 @@ function applyManualFilter(ctx, width, height, key) {
 
 }
 
+function applyRetroMagentaFilter(ctx, canvas, image) {
+    const width = image.naturalWidth || image.width;
+    const height = image.naturalHeight || image.height;
+
+    canvas.width = width;
+    canvas.height = height;
+    ctx.filter = "blur(0.8px)";
+    ctx.drawImage(image, 0, 0, width, height);
+    ctx.filter = "none";
+
+    const imageData = ctx.getImageData(0, 0, width, height);
+    const pixels = imageData.data;
+    const clamp = value => Math.max(0, Math.min(255, value));
+    const clamp01 = value => Math.max(0, Math.min(1, value));
+    const exposure = 1.16;
+    const contrast = 0.82;
+    const saturation = 0.9;
+    const highlightReduction = 20;
+    const shadowLift = 25;
+    const blackLift = 15;
+
+    for (let i = 0; i < pixels.length; i += 4) {
+        let r = pixels[i];
+        let g = pixels[i + 1];
+        let b = pixels[i + 2];
+
+        r *= exposure;
+        g *= exposure;
+        b *= exposure;
+
+        r = (r - 128) * contrast + 128;
+        g = (g - 128) * contrast + 128;
+        b = (b - 128) * contrast + 128;
+
+        const luminance = 0.299 * r + 0.587 * g + 0.114 * b;
+        const highlight = clamp01((luminance - 128) / 127);
+        const shadow = clamp01((128 - luminance) / 128);
+        const blacks = clamp01((64 - luminance) / 64);
+        r -= highlightReduction * highlight;
+        g -= highlightReduction * highlight;
+        b -= highlightReduction * highlight;
+        r += shadowLift * shadow + blackLift * blacks;
+        g += shadowLift * shadow + blackLift * blacks;
+        b += shadowLift * shadow + blackLift * blacks;
+
+        const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+        r = gray + (r - gray) * saturation;
+        g = gray + (g - gray) * saturation;
+        b = gray + (b - gray) * saturation;
+
+        r += 16;
+        g -= 3;
+        b -= 8;
+
+        const noise = (Math.random() - 0.5) * 16;
+        r += noise;
+        g += noise;
+        b += noise;
+
+        pixels[i] = clamp(r);
+        pixels[i + 1] = clamp(g);
+        pixels[i + 2] = clamp(b);
+        pixels[i + 3] = 255;
+    }
+
+    ctx.putImageData(imageData, 0, 0);
+
+    const centerX = width / 2;
+    const centerY = height / 2;
+    const outerRadius = Math.hypot(centerX, centerY);
+    const vignette = ctx.createRadialGradient(
+        centerX,
+        centerY,
+        outerRadius * 0.35,
+        centerX,
+        centerY,
+        outerRadius
+    );
+    vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
+    vignette.addColorStop(1, "rgba(0, 0, 0, 0.15)");
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, 0, width, height);
+}
 
 
 function boxBlur(ctx, width, height, radius) {
@@ -714,21 +806,20 @@ startCamera();
 
 
 
-function updateFrameDropdownClearance() {
+function updateDropdownClearance() {
 
     const container = document.querySelector(".container");
 
     if (!container) return;
 
-    const openMenu = Array.from(document.querySelectorAll(".dropdown"))
-        .find(menu => menu.style.display === "block");
-
-    container.classList.toggle("dropdown-open", Boolean(openMenu));
+    const openMenus = Array.from(document.querySelectorAll(".dropdown"))
+        .filter(menu => menu.style.display === "block");
+    container.classList.toggle("dropdown-open", openMenus.length > 0);
     container.style.removeProperty("margin-bottom");
 
-    if (!openMenu) return;
+    if (!openMenus.length) return;
 
-    const menuBottom = openMenu.getBoundingClientRect().bottom;
+    const menuBottom = Math.max(...openMenus.map(menu => menu.getBoundingClientRect().bottom));
     const containerBottom = container.getBoundingClientRect().bottom;
     const clearance = Math.max(0, menuBottom - containerBottom + 20);
 
@@ -745,7 +836,7 @@ function closeAllDropdowns() {
         menu.style.display = "none";
     });
 
-    updateFrameDropdownClearance();
+    updateDropdownClearance();
 
 }
 
@@ -765,7 +856,7 @@ function toggleMenu(id) {
         if (id === "headEffectMenu") positionHeadEffectMenu();
     }
 
-    updateFrameDropdownClearance();
+    updateDropdownClearance();
 
 }
 
@@ -787,7 +878,7 @@ function positionHeadEffectMenu() {
 
 
 window.addEventListener("resize", () => {
-    updateFrameDropdownClearance();
+    updateDropdownClearance();
     positionHeadEffectMenu();
     updateCropGuide();
     fitStripPreview();
@@ -910,6 +1001,12 @@ function setFilter(val, name) {
     video.style.filter = cssValue;
     video.style.webkitFilter = cssValue;
     cameraBox.classList.toggle("noise-active", val === "noise");
+    cameraBox.classList.toggle("retro-active", val === "retro");
+    if (val === "retro" || livePhotoUsesRetroPreviewCanvas) {
+        startRetroPreviewLoop();
+    } else {
+        stopRetroPreviewLoop();
+    }
 
     filterBtn.innerText = "✦ Filter: " + name;
 
@@ -954,28 +1051,26 @@ function applyFramePreview() {
 
     if (!strip) return;
 
+    const previewStrips = [strip, livePhotoStrip].filter(Boolean);
 
     if (currentFramePattern) {
 
-        strip.style.backgroundColor = "#ffffff";
-
-        strip.style.backgroundImage =
-            `url("${currentFramePattern}")`;
-
-
-        strip.style.backgroundRepeat = "no-repeat";
-
-        strip.style.backgroundSize = "cover";
-
-        strip.style.backgroundPosition = "center";
+        previewStrips.forEach(previewStrip => {
+            previewStrip.style.backgroundColor = "#ffffff";
+            previewStrip.style.backgroundImage = `url("${currentFramePattern}")`;
+            previewStrip.style.backgroundRepeat = "no-repeat";
+            previewStrip.style.backgroundSize = "cover";
+            previewStrip.style.backgroundPosition = "center";
+        });
 
     }
 
     else {
 
-        strip.style.backgroundColor = currentFrameColor;
-
-        strip.style.backgroundImage = "none";
+        previewStrips.forEach(previewStrip => {
+            previewStrip.style.backgroundColor = currentFrameColor;
+            previewStrip.style.backgroundImage = "none";
+        });
 
     }
 
@@ -1133,6 +1228,408 @@ function setFramePattern(pattern, name) {
 
 }
 
+function stopLivePhotoRecorder() {
+    if (livePhotoStopTimer) {
+        clearTimeout(livePhotoStopTimer);
+        livePhotoStopTimer = null;
+    }
+
+    if (livePhotoRecorder && livePhotoRecorder.state !== "inactive") {
+        try {
+            livePhotoRecorder.stop();
+        } catch (error) {
+            console.warn("Could not stop the live photo recorder:", error);
+        }
+    }
+    if (livePhotoDrawFrame !== null) {
+        cancelAnimationFrame(livePhotoDrawFrame);
+        livePhotoDrawFrame = null;
+    }
+}
+
+function clearResultMedia() {
+    stopLivePhotoRecorder();
+    stopLivePhotoPlayback();
+
+    livePhotoVideos.querySelectorAll("video").forEach(preview => {
+        preview.removeAttribute("src");
+    });
+    gifPreview.removeAttribute("src");
+    gifFramePreview.removeAttribute("src");
+    livePhotoClips.forEach(clip => URL.revokeObjectURL(clip.url));
+    livePhotoClips = [];
+    livePhotoVideos.replaceChildren();
+    gifDataUrl = null;
+    cachedGifFrame = null;
+    cachedFramedGifDataUrl = null;
+    selectedGifFrame = "none";
+    gifFrameToolbar.hidden = true;
+    gifFrameToolbar.setAttribute("aria-busy", "false");
+    gifFrameButtons.forEach(button => {
+        button.disabled = false;
+        button.setAttribute("aria-pressed", String(button.dataset.gifFrame === "none"));
+    });
+    currentResultFormat = "photo";
+    photoPreview.hidden = true;
+    livePhotoStrip.hidden = true;
+    livePhotoStrip.classList.remove("show", "grid-6");
+    gifPreviewContainer.hidden = true;
+    gifFramePreview.hidden = true;
+    resultPlaceholder.hidden = false;
+    downloadSelected.disabled = true;
+    formatButtons.forEach(button => {
+        button.disabled = true;
+        button.setAttribute("aria-pressed", String(button.dataset.format === "photo"));
+    });
+}
+
+function updateFormatAvailability() {
+    const hasPhotos = photos.length > 0;
+    const hasLivePhotos = livePhotoClips.length === photos.length;
+    formatButtons.forEach(button => {
+        const format = button.dataset.format;
+        button.disabled = !hasPhotos ||
+            (format === "live" && !hasLivePhotos) ||
+            (format === "gif" && !gifDataUrl);
+    });
+    downloadSelected.disabled = !hasPhotos;
+}
+
+function stopLivePhotoPlayback() {
+    livePhotoPlaybackToken += 1;
+    if (livePhotoSyncFrame !== null) {
+        cancelAnimationFrame(livePhotoSyncFrame);
+        livePhotoSyncFrame = null;
+    }
+    livePhotoVideos.querySelectorAll("video").forEach(preview => preview.pause());
+}
+
+function waitForLivePhotoPreviewData(preview) {
+    if (preview.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) return Promise.resolve();
+
+    return new Promise((resolve, reject) => {
+        const cleanup = () => {
+            preview.removeEventListener("loadeddata", handleLoadedData);
+            preview.removeEventListener("error", handleError);
+        };
+        const handleLoadedData = () => {
+            cleanup();
+            resolve();
+        };
+        const handleError = () => {
+            cleanup();
+            reject(new Error("Tidak dapat memuat cuplikan Live Photo."));
+        };
+
+        preview.addEventListener("loadeddata", handleLoadedData, { once: true });
+        preview.addEventListener("error", handleError, { once: true });
+    });
+}
+
+async function startLivePhotoPlayback() {
+    const previews = Array.from(livePhotoVideos.querySelectorAll("video"));
+    if (!previews.length) return;
+
+    stopLivePhotoPlayback();
+    const playbackToken = livePhotoPlaybackToken;
+
+    try {
+        await Promise.all(previews.map(preview => {
+            if (preview.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+                preview.load();
+            }
+            return waitForLivePhotoPreviewData(preview);
+        }));
+        if (playbackToken !== livePhotoPlaybackToken || currentResultFormat !== "live") return;
+
+        previews.forEach(preview => {
+            preview.currentTime = 0;
+        });
+        await Promise.all(previews.map(preview => preview.play()));
+        if (playbackToken !== livePhotoPlaybackToken || currentResultFormat !== "live") return;
+
+        const master = previews[0];
+        const synchronizePlayback = () => {
+            if (playbackToken !== livePhotoPlaybackToken || currentResultFormat !== "live") {
+                livePhotoSyncFrame = null;
+                return;
+            }
+
+            previews.slice(1).forEach(preview => {
+                if (preview.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+                const duration = preview.duration;
+                const targetTime = Number.isFinite(duration) && duration > 0
+                    ? master.currentTime % duration
+                    : master.currentTime;
+                if (Math.abs(preview.currentTime - targetTime) > 0.1) {
+                    preview.currentTime = targetTime;
+                }
+            });
+            livePhotoSyncFrame = requestAnimationFrame(synchronizePlayback);
+        };
+        livePhotoSyncFrame = requestAnimationFrame(synchronizePlayback);
+    } catch (error) {
+        if (playbackToken !== livePhotoPlaybackToken) return;
+        previews.forEach(preview => preview.pause());
+        console.warn("Live photo preview playback could not start:", error);
+    }
+}
+
+function setResultFormat(format) {
+    const canShowFormat = format === "photo" ||
+        (format === "live" && livePhotoClips.length > 0) ||
+        (format === "gif" && gifDataUrl);
+    if (!canShowFormat) return;
+
+    currentResultFormat = format;
+    resultPlaceholder.hidden = photos.length > 0;
+    photoPreview.hidden = format !== "photo";
+    livePhotoStrip.hidden = format !== "live";
+    gifPreviewContainer.hidden = format !== "gif";
+    gifFrameToolbar.hidden = format !== "gif";
+    formatButtons.forEach(button => {
+        button.setAttribute("aria-pressed", String(button.dataset.format === format));
+    });
+
+    if (format === "live") {
+        livePhotoStrip.classList.add("show");
+        livePhotoStrip.classList.toggle("grid-6", currentLayout.count === 6);
+        startLivePhotoPlayback();
+        downloadLabel.textContent = "Download Live Photo";
+    } else {
+        stopLivePhotoPlayback();
+        if (format === "gif") {
+            renderSelectedGifPreview();
+            downloadLabel.textContent = "Download GIF";
+        } else {
+            downloadLabel.textContent = "Download JPG";
+        }
+    }
+}
+
+function renderSelectedGifPreview() {
+    const cachedPreviewGif = selectedGifFrame === cachedGifFrame
+        ? cachedFramedGifDataUrl
+        : null;
+    gifPreview.src = cachedPreviewGif || gifDataUrl;
+
+    const showOverlay = selectedGifFrame !== "none" && !cachedPreviewGif;
+    gifFramePreview.hidden = !showOverlay;
+    if (showOverlay) {
+        gifFramePreview.src = gifFrameTemplates[selectedGifFrame];
+    } else {
+        gifFramePreview.removeAttribute("src");
+    }
+}
+
+formatButtons.forEach(button => {
+    button.addEventListener("click", () => setResultFormat(button.dataset.format));
+});
+
+gifFrameButtons.forEach(button => {
+    button.addEventListener("click", () => setGifFrame(button.dataset.gifFrame));
+});
+
+function setGifFrame(frame) {
+    if (!photos.length || frame === selectedGifFrame) return;
+    const option = gifFrameButtons.find(button => button.dataset.gifFrame === frame);
+    if (!option) return;
+
+    selectedGifFrame = frame;
+    gifFrameButtons.forEach(button => {
+        button.setAttribute("aria-pressed", String(button === option));
+    });
+    renderSelectedGifPreview();
+    statusText.innerText = "Preview GIF diperbarui.";
+}
+
+function recordLivePhoto(sessionId, durationMs, stopAtDuration = false) {
+    if (!window.MediaRecorder || !cameraStream || !video.videoWidth || !video.videoHeight ||
+        typeof HTMLCanvasElement.prototype.captureStream !== "function") return null;
+
+    const usesRetroPreviewCanvas = currentFilter === "retro";
+    const canvas = usesRetroPreviewCanvas ? retroPreviewCanvas : document.createElement("canvas");
+    const mirrorCanvas = usesRetroPreviewCanvas ? retroPreviewMirrorCanvas : document.createElement("canvas");
+    if (usesRetroPreviewCanvas) {
+        startRetroPreviewLoop();
+        renderRetroPreviewFrame();
+    } else {
+        renderCaptureFrame(canvas, mirrorCanvas);
+    }
+    const canvasStream = canvas.captureStream(24);
+
+    const mimeType = getSupportedVideoMimeType();
+
+    let recorder;
+    try {
+        recorder = mimeType
+            ? new MediaRecorder(canvasStream, { mimeType })
+            : new MediaRecorder(canvasStream);
+    } catch (error) {
+        canvasStream.getTracks().forEach(track => track.stop());
+        console.warn("Live photo recording is unavailable:", error);
+        return null;
+    }
+
+    return new Promise(resolve => {
+        const chunks = [];
+        let drawFrame;
+        const renderNextFrame = () => {
+            if (recorder.state === "inactive" || sessionId !== captureSessionId) return;
+            if (!usesRetroPreviewCanvas) renderCaptureFrame(canvas, mirrorCanvas);
+            drawFrame = requestAnimationFrame(renderNextFrame);
+            livePhotoDrawFrame = drawFrame;
+        };
+        recorder.ondataavailable = event => {
+            if (event.data && event.data.size) chunks.push(event.data);
+        };
+        recorder.onerror = event => {
+            console.error("Live photo recording failed:", event.error || event);
+        };
+        recorder.onstop = () => {
+            if (livePhotoRecorder === recorder) livePhotoRecorder = null;
+            if (usesRetroPreviewCanvas) {
+                livePhotoUsesRetroPreviewCanvas = false;
+                if (currentFilter !== "retro") stopRetroPreviewLoop();
+            }
+            if (livePhotoStopTimer) {
+                clearTimeout(livePhotoStopTimer);
+                livePhotoStopTimer = null;
+            }
+            if (drawFrame !== undefined) cancelAnimationFrame(drawFrame);
+            if (livePhotoDrawFrame === drawFrame) livePhotoDrawFrame = null;
+            canvasStream.getTracks().forEach(track => track.stop());
+            if (sessionId !== captureSessionId || !chunks.length) {
+                resolve(null);
+                return;
+            }
+
+            const blob = new Blob(chunks, {
+                type: recorder.mimeType || mimeType || "video/webm"
+            });
+            if (!blob.size) {
+                resolve(null);
+                return;
+            }
+
+            const clip = {
+                blob,
+                url: URL.createObjectURL(blob),
+                extension: blob.type.includes("mp4") ? "mp4" : "webm",
+                durationMs
+            };
+            const item = document.createElement("div");
+            item.className = "live-photo-item";
+            const preview = document.createElement("video");
+            preview.className = "live-photo-video strip-frame";
+            preview.autoplay = false;
+            preview.preload = "auto";
+            preview.controls = false;
+            preview.loop = true;
+            preview.muted = true;
+            preview.playsInline = true;
+            preview.src = clip.url;
+            item.appendChild(preview);
+            livePhotoVideos.appendChild(item);
+            livePhotoClips.push(clip);
+            resolve(clip);
+        };
+
+        try {
+            recorder.start();
+            livePhotoRecorder = recorder;
+            if (usesRetroPreviewCanvas) {
+                livePhotoUsesRetroPreviewCanvas = true;
+            } else {
+                renderNextFrame();
+            }
+            livePhotoStopTimer = setTimeout(() => {
+                if (recorder.state !== "inactive") recorder.stop();
+            }, durationMs + (stopAtDuration ? 0 : 1000));
+        } catch (error) {
+            canvasStream.getTracks().forEach(track => track.stop());
+            if (usesRetroPreviewCanvas) {
+                livePhotoUsesRetroPreviewCanvas = false;
+                if (currentFilter !== "retro") stopRetroPreviewLoop();
+            }
+            console.warn("Live photo recording could not start:", error);
+            resolve(null);
+        }
+    });
+}
+
+function getSupportedVideoMimeType() {
+    const supportedTypes = [
+        "video/mp4;codecs=avc1.42E01E",
+        "video/mp4",
+        "video/webm;codecs=vp9",
+        "video/webm;codecs=vp8",
+        "video/webm"
+    ];
+    return supportedTypes.find(type =>
+        MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(type)
+    ) || "";
+}
+
+function getSupportedVideoExtension() {
+    const mimeType = getSupportedVideoMimeType();
+    return mimeType.includes("mp4") ? "MP4" : "WebM";
+}
+
+const gifFrameTemplates = {
+    structureple: "giframe/structureple.png",
+    crayoon: "giframe/crayoon.png",
+    baloon: "giframe/baloon.png",
+    retro: "giframe/retro.png",
+    bloomy: "giframe/bloomy.png"
+};
+
+async function createGifFromPhotos(frame = "none") {
+    const photoSources = photos.slice();
+    if (!photoSources.length) throw new Error("Belum ada foto untuk membuat GIF.");
+
+    const frameSource = frame === "none" ? null : gifFrameTemplates[frame];
+    if (frame !== "none" && !frameSource) {
+        throw new Error("Frame GIF yang dipilih tidak tersedia.");
+    }
+    const frameImage = frameSource ? await loadImage(frameSource) : null;
+    const frames = [];
+    let firstWidth = 0;
+    let firstHeight = 0;
+
+    for (let index = 0; index < photoSources.length; index++) {
+        const image = await loadImage(photoSources[index]);
+        if (index === 0) {
+            firstWidth = image.width;
+            firstHeight = image.height;
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = firstWidth;
+        canvas.height = firstHeight;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("Tidak dapat menyiapkan frame GIF.");
+        context.drawImage(image, 0, 0, firstWidth, firstHeight);
+        if (frameImage) context.drawImage(frameImage, 0, 0, firstWidth, firstHeight);
+        frames.push(canvas.toDataURL("image/png"));
+    }
+
+    return await new Promise((resolve, reject) => {
+        gifshot.createGIF({
+            images: frames,
+            interval: 0.7,
+            gifWidth: firstWidth,
+            gifHeight: firstHeight
+        }, result => {
+            if (result.error) {
+                reject(new Error(result.errorMsg || "GIF gagal dibuat."));
+            } else {
+                resolve(result.image);
+            }
+        });
+    });
+}
+
 captureBtn.onclick = async () => {
 
     if (!video.srcObject) {
@@ -1145,6 +1642,8 @@ captureBtn.onclick = async () => {
 
     const sessionId = ++captureSessionId;
     const captureCount = currentLayout.count;
+    const selectedTimer = timer;
+    clearResultMedia();
     photosContainer.innerHTML = "";
 
     strip.classList.remove("show");
@@ -1167,43 +1666,69 @@ captureBtn.onclick = async () => {
     fitStripPreview();
 
     try {
-
         for (let i = 0; i < captureCount; i++) {
+            let livePhotoTask = null;
 
-            if (timer > 0) {
-
-                await countdown(timer);
-
+            if (selectedTimer > 0) {
+                livePhotoTask = recordLivePhoto(sessionId, selectedTimer * 1000);
+                if (livePhotoTask) {
+                    statusText.innerText = `Recording Live Photo ${i + 1}/${captureCount}...`;
+                }
+                await countdown(selectedTimer);
             }
 
             if (sessionId !== captureSessionId) return;
 
-
-
             playShutterSound();
 
-
-            await wait(150);
+            if (!livePhotoTask) await wait(150);
 
             if (sessionId !== captureSessionId) return;
 
             capture();
+            if (selectedTimer > 0 && livePhotoTask) {
+                stopLivePhotoRecorder();
+            } else if (selectedTimer === 0) {
+                livePhotoTask = recordLivePhoto(sessionId, 3000, true);
+                if (livePhotoTask) {
+                    statusText.innerText = `Recording Live Photo ${i + 1}/${captureCount}...`;
+                }
+            }
+
+            photoPreview.hidden = false;
+            resultPlaceholder.hidden = true;
 
             if (!strip.classList.contains("show")) {
                 strip.classList.add("show");
             }
 
-            statusText.innerText =
-                `${i + 1}/${captureCount} photo(s) captured`;
+            statusText.innerText = selectedTimer === 0 && livePhotoTask
+                ? `Merekam Live Photo ${i + 1}/${captureCount}...`
+                : `${i + 1}/${captureCount} photo(s) captured`;
 
             if (i < captureCount - 1) {
                 await wait(800);
             }
 
+            if (livePhotoTask) {
+                await livePhotoTask;
+                if (sessionId !== captureSessionId) return;
+            }
         }
 
         await wait(400);
         if (sessionId !== captureSessionId) return;
+        const gifTask = createGifFromPhotos()
+            .then(gif => {
+                if (sessionId === captureSessionId) {
+                    gifDataUrl = gif;
+                    cachedGifFrame = null;
+                    cachedFramedGifDataUrl = null;
+                }
+            })
+            .catch(error => {
+                console.error("GIF preview generation failed:", error);
+            });
         try {
             const displayedPhotos = Array.from(photosContainer.querySelectorAll("img"));
             await Promise.all(displayedPhotos.map(image => image.decode()));
@@ -1217,9 +1742,15 @@ captureBtn.onclick = async () => {
             statusText.innerText = "Foto berhasil diambil, tetapi animasi cetak gagal.";
             return;
         }
+        await gifTask;
+        if (sessionId !== captureSessionId) return;
 
+        updateFormatAvailability();
+        setResultFormat("photo");
         statusText.innerText =
-            `${captureCount} photo(s) ready!`;
+            livePhotoClips.length === captureCount
+                ? `${captureCount} photo(s) ready!`
+                : `${captureCount} photo(s) ready! Video format is unavailable in this browser.`;
 
     }
 
@@ -1348,108 +1879,117 @@ async function animatePrintedStrip(sourceCanvas) {
 }
 
 
-function capture() {
-
-    const canvas = document.createElement("canvas");
-
-    const ctx = canvas.getContext("2d");
-
-
+function getCaptureCrop() {
     const vw = video.videoWidth;
     const vh = video.videoHeight;
-        if (!vw || !vh) throw new Error("Video belum siap.");
+    if (!vw || !vh) throw new Error("Video belum siap.");
 
-    // Area video yang terlihat di preview (object-fit: cover)
     const { W, H, gw } = getGuideSize();
     const boxRatio = W / H;
-
-    let visW, visH;
+    let visibleWidth;
+    let visibleHeight;
 
     if (vw / vh > boxRatio) {
-
-        visH = vh;
-        visW = vh * boxRatio;
-
+        visibleHeight = vh;
+        visibleWidth = vh * boxRatio;
     } else {
-
-        visW = vw;
-        visH = vw / boxRatio;
-
+        visibleWidth = vw;
+        visibleHeight = vw / boxRatio;
     }
 
-    // Jendela guide diterjemahkan ke koordinat video asli
-    const sw = visW * (gw / W);
+    const sw = visibleWidth * (gw / W);
     const sh = sw / currentLayout.ratio;
     const sx = (vw - sw) / 2;
     const sy = (vh - sh) / 2;
 
-    canvas.width = sw;
-    canvas.height = sh;
+    return { sx, sy, sw, sh };
+}
 
+function renderCaptureFrame(
+    canvas = document.createElement("canvas"),
+    mirrored = document.createElement("canvas")
+) {
+    const { sx, sy, sw, sh } = getCaptureCrop();
+    if (canvas.width !== sw || canvas.height !== sh) {
+        canvas.width = sw;
+        canvas.height = sh;
+    }
+    if (mirrored.width !== sw || mirrored.height !== sh) {
+        mirrored.width = sw;
+        mirrored.height = sh;
+    }
 
-    const mirrored = document.createElement("canvas");
+    const ctx = canvas.getContext("2d", { willReadFrequently: currentFilter === "retro" });
+    const mirrorContext = mirrored.getContext("2d");
+    if (!ctx || !mirrorContext) throw new Error("Tidak dapat menyiapkan frame kamera.");
 
-    mirrored.width = sw;
-    mirrored.height = sh;
+    mirrorContext.save();
+    mirrorContext.translate(mirrored.width, 0);
+    mirrorContext.scale(-1, 1);
+    mirrorContext.drawImage(video, sx, sy, sw, sh, 0, 0, mirrored.width, mirrored.height);
+    mirrorContext.restore();
 
-    const mctx = mirrored.getContext("2d");
-
-    mctx.save();
-
-    mctx.translate(mirrored.width, 0);
-
-    mctx.scale(-1, 1);
-
-    mctx.drawImage(
-        video,
-        sx,
-        sy,
-        sw,
-        sh,
-        0,
-        0,
-        mirrored.width,
-        mirrored.height
-    );
-
-    mctx.restore();
-
-    if (CANVAS_FILTER_SUPPORTED) {
-
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (currentFilter === "retro") {
+        applyRetroMagentaFilter(ctx, canvas, mirrored);
+    } else if (CANVAS_FILTER_SUPPORTED) {
         ctx.filter = filterCSSMap[currentFilter] || "none";
-
         ctx.drawImage(mirrored, 0, 0);
-
         ctx.filter = "none";
-
     } else {
-
         ctx.drawImage(mirrored, 0, 0);
-
         applyManualFilter(ctx, canvas.width, canvas.height, currentFilter);
-
     }
 
     if (currentFilter === "noise") {
         applyNoiseTexture(ctx, canvas.width, canvas.height);
     }
-
     drawHeadEffect(ctx, canvas.width, canvas.height, { sx, sy, sw, sh });
 
-    const finalImage =
-        canvas.toDataURL("image/png");
+    return canvas;
+}
 
+function renderRetroPreviewFrame() {
+    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth) return;
+    renderCaptureFrame(retroPreviewCanvas, retroPreviewMirrorCanvas);
+}
 
+function renderRetroPreview() {
+    retroPreviewFrame = null;
+    if (currentFilter !== "retro" && !livePhotoUsesRetroPreviewCanvas) return;
+
+    try {
+        renderRetroPreviewFrame();
+    } catch (error) {
+        console.error("Retro camera preview failed:", error);
+        statusText.innerText = "Preview Retro gagal diperbarui.";
+        cameraBox.classList.remove("retro-active");
+        stopRetroPreviewLoop();
+        return;
+    }
+
+    retroPreviewFrame = requestAnimationFrame(renderRetroPreview);
+}
+
+function startRetroPreviewLoop() {
+    if (retroPreviewFrame === null) {
+        retroPreviewFrame = requestAnimationFrame(renderRetroPreview);
+    }
+}
+
+function stopRetroPreviewLoop() {
+    if (retroPreviewFrame !== null) cancelAnimationFrame(retroPreviewFrame);
+    retroPreviewFrame = null;
+}
+
+function capture() {
+    const finalImage = renderCaptureFrame().toDataURL("image/png");
     photos.push(finalImage);
-
-
     const img =
         document.createElement("img");
-
+    img.className = "strip-frame";
     img.src = finalImage;
-
     photosContainer.appendChild(img);
-
 }
 
 const FACE_LANDMARKER_MODULE_URL =
@@ -2071,12 +2611,17 @@ function drawRoundedImage(
 
 
 
-async function drawFrameBackground(ctx, width, height) {
+async function drawFrameBackground(
+    ctx,
+    width,
+    height,
+    framePattern = currentFramePattern,
+    frameColor = currentFrameColor
+) {
 
+    if (!framePattern) {
 
-    if (!currentFramePattern) {
-
-        ctx.fillStyle = currentFrameColor;
+        ctx.fillStyle = frameColor;
 
         ctx.fillRect(0, 0, width, height);
 
@@ -2087,7 +2632,7 @@ async function drawFrameBackground(ctx, width, height) {
 
     //PATTERN
 
-    const patternImage = await loadImage(currentFramePattern);
+    const patternImage = await loadImage(framePattern);
 
     const scale = Math.max(
         width / patternImage.width,
@@ -2328,207 +2873,328 @@ function downloadDataUrl(dataUrl, filename, preOpenedWindow) {
 
 }
 
+function downloadBlob(blob, filename, preOpenedWindow) {
+    const blobUrl = URL.createObjectURL(blob);
 
-//   DOWNLOAD JPG
-
-
-downloadJPG.onclick = async () => {
-
-    if (!photos.length) {
-
-        alert("Ambil foto dulu!");
-
-        return;
-
-    }
-
-
-    const iosPreOpenedWindow = isIOS() ? window.open("", "_blank") : null;
-
-
-    statusText.innerText =
-        "Generating image...";
-
-
-    try {
-
-
-        const canvas =
-            await createStrip();
-
-
-
-        downloadDataUrl(
-            canvas.toDataURL("image/jpeg", 0.92),
-            `wednbooth_${++photoCount}.jpg`,
-            iosPreOpenedWindow
-        );
-
-
-    }
-
-    catch (err) {
-
-        console.error(err);
-
-        if (iosPreOpenedWindow) {
-            iosPreOpenedWindow.close();
+    if (isIOS()) {
+        const win = preOpenedWindow || window.open(blobUrl, "_blank");
+        if (!win) {
+            URL.revokeObjectURL(blobUrl);
+            alert("Pop-up diblokir. Izinkan pop-up untuk menyimpan file.");
+            return;
         }
 
-        alert(
-            "Download Failed: " +
-            err.message
-        );
-
-        statusText.innerText =
-            "Download failed";
-
-    }
-
-};
-
-//   DOWNLOAD GIF
-
-downloadGIF.onclick = async () => {
-
-    if (!photos.length) {
-
-        alert("Belum ada foto!");
-
+        if (preOpenedWindow) {
+            try {
+                win.location.href = blobUrl;
+            } catch (error) {
+                console.warn("Could not open the video in the prepared tab:", error);
+                window.open(blobUrl, "_blank");
+            }
+        }
+        statusText.innerText = "Video dibuka di tab baru untuk disimpan.";
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
         return;
-
     }
 
-    const iosPreOpenedWindow = isIOS() ? window.open("", "_blank") : null;
+    const link = document.createElement("a");
+    link.href = blobUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+    statusText.innerText = "Download success!";
+}
 
-
-    statusText.innerText =
-        "Processing GIF...";
-
+async function recordCanvasVideo(canvas, renderFrame, durationMs, mimeType) {
+    let stream;
+    let recorder;
+    let animationFrame;
+    let stopTimer;
 
     try {
+        renderFrame();
+        stream = canvas.captureStream(24);
+        recorder = mimeType
+            ? new MediaRecorder(stream, { mimeType })
+            : new MediaRecorder(stream);
 
-        const frames = [];
-
-        let firstWidth = 0;
-        let firstHeight = 0;
-
-
-        for (
-            let i = 0;
-            i < photos.length;
-            i++
-        ) {
-
-            const img =
-                await loadImage(
-                    photos[i]
-                );
-
-
-                if (i === 0) {
-                const gifScale = Math.min(1, 480 / img.width);
-                firstWidth = Math.round(img.width * gifScale);
-                firstHeight = Math.round(img.height * gifScale);
-            }
-
-
-            const canvas =
-                document.createElement(
-                    "canvas"
-                );
-
-
-            const ctx =
-                canvas.getContext("2d");
-
-
-            canvas.width =
-                firstWidth;
-
-            canvas.height =
-                firstHeight;
-
-
-            ctx.drawImage(
-                img,
-                0,
-                0,
-                firstWidth,
-                firstHeight
-            );
-
-
-            frames.push(
-                canvas.toDataURL(
-                    "image/png"
-                )
-            );
-
-        }
-
-
-        gifshot.createGIF({
-
-            images: frames,
-
-            interval: 0.7,
-
-            gifWidth: firstWidth,
-
-            gifHeight: firstHeight
-
-        }, function (obj) {
-
-            if (!obj.error) {
-
-                downloadDataUrl(obj.image, "wednbooth.gif", iosPreOpenedWindow);
-
-                statusText.innerText = isIOS()
-                    ? statusText.innerText
-                    : "GIF created!";
-
-            }
-
-            else {
-
-                console.error(
-                    obj.error
-                );
-
-                // Gagal bikin GIF -- tab kosong yang sudah dibuka
-                // ditutup lagi supaya tidak menggantung.
-                if (iosPreOpenedWindow) {
-                    iosPreOpenedWindow.close();
+        return await new Promise((resolve, reject) => {
+            const chunks = [];
+            recorder.ondataavailable = event => {
+                if (event.data && event.data.size) chunks.push(event.data);
+            };
+            recorder.onerror = event => {
+                reject(event.error || new Error("Gagal merekam video ber-frame."));
+            };
+            recorder.onstop = () => {
+                if (!chunks.length) {
+                    reject(new Error("Video ber-frame tidak berisi data."));
+                    return;
                 }
+                resolve(new Blob(chunks, {
+                    type: recorder.mimeType || mimeType || "video/webm"
+                }));
+            };
 
-                statusText.innerText =
-                    "Failed to create GIF";
-
+            try {
+                recorder.start();
+                const render = () => {
+                    renderFrame();
+                    animationFrame = requestAnimationFrame(render);
+                };
+                animationFrame = requestAnimationFrame(render);
+                stopTimer = setTimeout(() => {
+                    if (recorder.state !== "inactive") recorder.stop();
+                }, durationMs);
+            } catch (error) {
+                reject(error);
             }
+        });
+    } finally {
+        if (stopTimer) clearTimeout(stopTimer);
+        if (animationFrame !== undefined) cancelAnimationFrame(animationFrame);
+        if (recorder && recorder.state !== "inactive") recorder.stop();
+        if (stream) stream.getTracks().forEach(track => track.stop());
+    }
+}
 
+async function createFramedLivePhoto() {
+    const previewVideos = Array.from(livePhotoVideos.querySelectorAll("video"));
+    const framePattern = currentFramePattern;
+    const frameColor = currentFrameColor;
+    if (!livePhotoClips.length || previewVideos.length !== livePhotoClips.length) {
+        throw new Error("Belum semua cuplikan Live Photo siap.");
+    }
+
+    const stripRect = livePhotoStrip.getBoundingClientRect();
+    const previewRects = previewVideos.map(preview => preview.getBoundingClientRect());
+    if (!stripRect.width || !stripRect.height || previewRects.some(rect => !rect.width || !rect.height)) {
+        throw new Error("Preview Live Photo belum siap untuk diunduh.");
+    }
+
+    const sources = livePhotoClips.map(() => {
+        const source = document.createElement("video");
+        source.muted = true;
+        source.loop = true;
+        source.playsInline = true;
+        source.preload = "auto";
+        return source;
+    });
+
+    let segmentUrl;
+    let segmentVideo;
+
+    try {
+        await Promise.all(sources.map((source, index) => new Promise((resolve, reject) => {
+            source.onloadeddata = resolve;
+            source.onerror = () => reject(new Error("Tidak dapat memuat cuplikan Live Photo."));
+            source.src = livePhotoClips[index].url;
+            if (source.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) resolve();
+        })));
+
+        const sourceWidth = sources[0].videoWidth;
+        const scale = Math.min(sourceWidth / previewRects[0].width, 720 / stripRect.width);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(stripRect.width * scale);
+        if (canvas.width % 2) canvas.width++;
+        const outputScale = canvas.width / stripRect.width;
+        canvas.height = Math.round(stripRect.height * outputScale);
+        if (canvas.height % 2) canvas.height++;
+
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("Tidak dapat menyiapkan video ber-frame.");
+        context.imageSmoothingQuality = "high";
+        await drawFrameBackground(context, canvas.width, canvas.height, framePattern, frameColor);
+
+        const logo = document.getElementById("livePhotoLogo");
+        if (logo && logo.complete && logo.naturalWidth > 0) {
+            const rect = logo.getBoundingClientRect();
+            const opacity = parseFloat(getComputedStyle(logo).opacity);
+            context.save();
+            context.globalAlpha = Number.isNaN(opacity) ? 1 : opacity;
+            context.drawImage(
+                logo,
+                (rect.left - stripRect.left) * outputScale,
+                (rect.top - stripRect.top) * outputScale,
+                rect.width * outputScale,
+                rect.height * outputScale
+            );
+            context.restore();
+        }
+
+        const videoPlacements = sources.map((source, index) => {
+            const rect = previewRects[index];
+            return {
+                source,
+                x: (rect.left - stripRect.left) * outputScale,
+                y: (rect.top - stripRect.top) * outputScale,
+                width: rect.width * outputScale,
+                height: rect.height * outputScale,
+                radius: (parseFloat(getComputedStyle(previewVideos[index]).borderRadius) || 0) * outputScale
+            };
         });
 
-    }
-
-    catch (error) {
-
-        console.error(error);
-
-        if (iosPreOpenedWindow) {
-            iosPreOpenedWindow.close();
-        }
-
-        statusText.innerText =
-            "GIF failed";
-
-        alert(
-            "GIF gagal dibuat: " +
-            error.message
+        await Promise.all(sources.map(source => source.play()));
+        const mimeType = getSupportedVideoMimeType();
+        const renderStripFrame = () => {
+            videoPlacements.forEach(placement => {
+                drawRoundedImage(
+                    context,
+                    placement.source,
+                    placement.x,
+                    placement.y,
+                    placement.width,
+                    placement.height,
+                    placement.radius
+                );
+            });
+        };
+        const segmentDurationMs = livePhotoClips[0].durationMs || 3000;
+        const framedSegment = await recordCanvasVideo(
+            canvas,
+            renderStripFrame,
+            segmentDurationMs,
+            mimeType
         );
 
+        sources.forEach(source => source.pause());
+        segmentUrl = URL.createObjectURL(framedSegment);
+        segmentVideo = document.createElement("video");
+        segmentVideo.muted = true;
+        segmentVideo.loop = true;
+        segmentVideo.playsInline = true;
+        segmentVideo.preload = "auto";
+        await new Promise((resolve, reject) => {
+            segmentVideo.onloadeddata = resolve;
+            segmentVideo.onerror = () => reject(new Error("Tidak dapat mengulang video ber-frame."));
+            segmentVideo.src = segmentUrl;
+            if (segmentVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) resolve();
+        });
+        await segmentVideo.play();
+
+        const repeatedCanvas = document.createElement("canvas");
+        repeatedCanvas.width = canvas.width;
+        repeatedCanvas.height = canvas.height;
+        const repeatedContext = repeatedCanvas.getContext("2d");
+        if (!repeatedContext) throw new Error("Tidak dapat menyiapkan pengulangan video.");
+        const renderRepeatedFrame = () => {
+            repeatedContext.drawImage(
+                segmentVideo,
+                0,
+                0,
+                repeatedCanvas.width,
+                repeatedCanvas.height
+            );
+        };
+        const repeatedVideo = await recordCanvasVideo(
+            repeatedCanvas,
+            renderRepeatedFrame,
+            segmentDurationMs * 2,
+            mimeType
+        );
+        return {
+            blob: repeatedVideo,
+            extension: repeatedVideo.type.includes("mp4") ? "mp4" : "webm"
+        };
+    } finally {
+        if (segmentVideo) {
+            segmentVideo.pause();
+            segmentVideo.removeAttribute("src");
+            segmentVideo.load();
+        }
+        if (segmentUrl) URL.revokeObjectURL(segmentUrl);
+        sources.forEach(source => {
+            source.pause();
+            source.removeAttribute("src");
+            source.load();
+        });
+    }
+}
+
+downloadSelected.onclick = async () => {
+    if (!photos.length) {
+        alert("Ambil foto dulu!");
+        return;
     }
 
+    const downloadSessionId = captureSessionId;
+    const iosPreOpenedWindow = isIOS() ? window.open("", "_blank") : null;
+    const exportingLivePhoto = currentResultFormat === "live";
+    downloadSelected.disabled = true;
+    if (exportingLivePhoto) {
+        captureBtn.disabled = true;
+        layoutBtn.disabled = true;
+        resetBtn.disabled = true;
+        formatButtons.forEach(button => {
+            button.disabled = true;
+        });
+    }
+
+    try {
+        if (currentResultFormat === "photo") {
+            statusText.innerText = "Menyiapkan gambar JPG...";
+            const canvas = await createStrip();
+            downloadDataUrl(
+                canvas.toDataURL("image/jpeg", 0.92),
+                `wednbooth_${++photoCount}.jpg`,
+                iosPreOpenedWindow
+            );
+        } else if (currentResultFormat === "live" && livePhotoClips.length) {
+            const durationSeconds = Math.round((livePhotoClips[0].durationMs || 3000) / 1000);
+            statusText.innerText = `Menyiapkan Live Photo ${durationSeconds} detik x 2...`;
+            const result = await createFramedLivePhoto();
+            downloadBlob(result.blob, `wednbooth_live.${result.extension}`, iosPreOpenedWindow);
+        } else if (currentResultFormat === "gif" && gifDataUrl) {
+            const frame = selectedGifFrame;
+            let gif = frame === "none"
+                ? gifDataUrl
+                : frame === cachedGifFrame
+                    ? cachedFramedGifDataUrl
+                    : null;
+
+            if (!gif) {
+                const frameButton = gifFrameButtons.find(button => button.dataset.gifFrame === frame);
+                const frameLabel = frameButton
+                    ? frameButton.getAttribute("aria-label") || frame
+                    : frame;
+                statusText.innerText = frame === "none"
+                    ? "Menyiapkan GIF..."
+                    : `Menyiapkan GIF dengan frame ${frameLabel}...`;
+                gif = await createGifFromPhotos(frame);
+                if (downloadSessionId !== captureSessionId) {
+                    if (iosPreOpenedWindow) iosPreOpenedWindow.close();
+                    return;
+                }
+                cachedGifFrame = frame;
+                cachedFramedGifDataUrl = gif;
+                if (selectedGifFrame === frame && currentResultFormat === "gif") {
+                    renderSelectedGifPreview();
+                }
+            }
+
+            downloadDataUrl(gif, "wednbooth.gif", iosPreOpenedWindow);
+            statusText.innerText = "GIF siap diunduh.";
+        } else {
+            throw new Error("Format hasil yang dipilih belum tersedia.");
+        }
+    } catch (error) {
+        console.error("Download failed:", error);
+        if (iosPreOpenedWindow) iosPreOpenedWindow.close();
+        alert(`Download gagal: ${error.message}`);
+        statusText.innerText = "Download failed";
+    } finally {
+        if (exportingLivePhoto) {
+            captureBtn.disabled = false;
+            layoutBtn.disabled = false;
+            resetBtn.disabled = false;
+            updateFormatAvailability();
+        }
+        if (downloadSessionId === captureSessionId) {
+            downloadSelected.disabled = !photos.length;
+        }
+    }
 };
 
 
@@ -2538,6 +3204,7 @@ resetBtn.onclick = () => {
 
     captureSessionId++;
     if (cancelActiveCountdown) cancelActiveCountdown();
+    clearResultMedia();
     photos = [];
 
     strip.appendChild(document.getElementById("logoStrip"));
@@ -2567,6 +3234,8 @@ function setControlsLocked(locked) {
 }
 
 window.addEventListener("pagehide", () => {
+
+    stopLivePhotoRecorder();
 
     if (cameraStream) {
 

@@ -78,8 +78,7 @@
                                 satu.</span></li>
                         <li><span>Periksa hasilnya. Jika kurang puas, tekan "AMBIL FOTO" lagi untuk mengulang
                                 sesi.</span></li>
-                        <li><span>Unduh hasil foto dengan memilih format JPG untuk gambar biasa atau GIF untuk foto
-                                bergerak di bawah hasil foto.</span></li>
+                        <li><span>Pilih hasil Foto, Live Photo, atau GIF; pilih frame GIF sebelum mengunduh.</span></li>
                     </ol>
                     <details>
                         <summary>Can I change the frame after taking photos?</summary>
@@ -171,6 +170,7 @@
                     <div id="cropMask" class="crop-mask" aria-hidden="true">
                         <div id="cropGuide" class="crop-guide"></div>
                     </div>
+                    <canvas id="retroPreviewCanvas" class="retro-preview-canvas" aria-hidden="true"></canvas>
                     <div class="noise-overlay" aria-hidden="true"></div>
                     <canvas id="headEffectCanvas" class="head-effect-canvas" aria-hidden="true"></canvas>
                     <div id="countdown" aria-live="polite" aria-atomic="true">
@@ -252,6 +252,9 @@
                             </div>
                             <div class="filter-item" data-action="setFilter" data-action-args='["vintage","Vintage"]'>
                                 <div class="preview-box" data-filter="vintage"></div><span>Vintage</span>
+                            </div>
+                            <div class="filter-item" data-action="setFilter" data-action-args='["retro","Retro"]'>
+                                <div class="preview-box retro" data-filter="retro"></div><span>Retro</span>
                             </div>
                             <div class="filter-item" data-action="setFilter" data-action-args='["soft","Soft"]'>
                                 <div class="preview-box" data-filter="soft"></div><span>Soft</span>
@@ -548,36 +551,65 @@
             </div>
 
             <div class="right-panel">
-                <div class="machine">
-                    <div class="camera-top">
-                        <div class="red-dot"></div>
-                        <div class="lens"></div>
+                <div class="machine-row">
+                    <div class="machine">
+                        <div class="camera-top">
+                            <div class="red-dot"></div>
+                            <div class="lens"></div>
+                        </div>
+                        <div class="output-slot"></div>
                     </div>
-                    <div class="output-slot"></div>
+                    <div class="format-actions">
+                        <div class="format-options" role="group" aria-label="Pilih format hasil">
+                            <button class="format-option" type="button" data-format="photo" aria-label="Foto JPG" title="Foto JPG" aria-pressed="true" disabled>
+                                <span class="format-icon" aria-hidden="true"></span>
+                            </button>
+                            <button class="format-option" type="button" data-format="live" aria-label="Live Photo" title="Live Photo" aria-pressed="false" disabled>
+                                <span class="format-icon" aria-hidden="true"></span>
+                            </button>
+                            <button class="format-option" type="button" data-format="gif" aria-label="GIF" title="GIF" aria-pressed="false" disabled>
+                                <span class="format-icon" aria-hidden="true"></span>
+                            </button>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="photo-result">
-                    <div id="strip" class="strip">
-                        <div id="photosContainer"></div>
-                        <img src="LOGO.png" id="logoStrip" alt="Logo Strip">
+                    <div class="result-preview" aria-live="polite">
+                        <p id="resultPlaceholder" class="result-placeholder"></p>
+                        <div id="photoPreview" hidden>
+                            <div id="strip" class="strip">
+                                <div id="photosContainer"></div>
+                                <img src="LOGO.png" id="logoStrip" class="strip-logo" alt="Logo Strip">
+                            </div>
+                        </div>
+                        <div id="livePhotoStrip" class="strip" hidden>
+                            <div id="livePhotoVideos" class="live-photo-videos"></div>
+                            <img src="LOGO.png" id="livePhotoLogo" class="strip-logo" alt="Logo Strip">
+                        </div>
+                        <div id="gifPreviewContainer" class="gif-preview-stack" hidden>
+                            <img id="gifPreview" class="result-media" alt="Preview GIF">
+                            <img id="gifFramePreview" class="gif-frame-preview-overlay" alt="" aria-hidden="true" hidden>
+                        </div>
                     </div>
+                    <div id="gifFrameToolbar" class="gif-frame-toolbar" role="group" aria-label="Pilih frame GIF" aria-busy="false" hidden>
+                        <button class="gif-frame-option gif-frame-none" type="button" data-gif-frame="none" aria-label="Tanpa Frame" title="Tanpa Frame" aria-pressed="true">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M5.5 18.5 18.5 5.5"></path></svg>
+                        </button>
+                        <button class="gif-frame-option" type="button" data-gif-frame="structureple" aria-label="Structureple" title="Structureple" aria-pressed="false"><img src="giframe/structureple.png" alt=""></button>
+                        <button class="gif-frame-option" type="button" data-gif-frame="crayoon" aria-label="Crayoon" title="Crayoon" aria-pressed="false"><img src="giframe/crayoon.png" alt=""></button>
+                        <button class="gif-frame-option" type="button" data-gif-frame="baloon" aria-label="Baloon" title="Baloon" aria-pressed="false"><img src="giframe/baloon.png" alt=""></button>
+                        <button class="gif-frame-option" type="button" data-gif-frame="retro" aria-label="Retro" title="Retro" aria-pressed="false"><img src="giframe/retro.png" alt=""></button>
+                        <button class="gif-frame-option" type="button" data-gif-frame="bloomy" aria-label="Bloomy" title="Bloomy" aria-pressed="false"><img src="giframe/bloomy.png" alt=""></button>
+                    </div>
+                    <button id="downloadSelected" class="btn download-button download-primary" type="button" disabled>
+                        <svg class="download-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                            <path d="M12 3v12m0 0 5-5m-5 5-5-5M5 16v4h14v-4"></path>
+                        </svg>
+                        <span id="downloadLabel">Download</span>
+                    </button>
                 </div>
                 <div id="printAnimationViewport" class="print-animation-viewport" aria-hidden="true"></div>
-
-                <div class="download-actions">
-                    <button id="downloadJPG" class="btn download-button download-primary">
-                        <svg class="download-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                            <path d="M12 3v12m0 0 5-5m-5 5-5-5M5 16v4h14v-4" />
-                        </svg>
-                        <span>JPG</span>
-                    </button>
-                    <button id="downloadGIF" class="btn download-button download-secondary">
-                        <svg class="download-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                            <path d="M12 3v12m0 0 5-5m-5 5-5-5M5 16v4h14v-4" />
-                        </svg>
-                        <span>GIF</span>
-                    </button>
-                </div>
             </div>
         </div>
 
