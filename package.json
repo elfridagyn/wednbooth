@@ -1,0 +1,24 @@
+{
+  "name": "wednbooth",
+  "version": "1.0.0",
+  "description": "",
+  "main": "landing.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/elfridagyn/wednbooth.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/elfridagyn/wednbooth/issues"
+  },
+  "homepage": "https://github.com/elfridagyn/wednbooth#readme",
+  "dependencies": {
+    "@netlify/blobs": "^11.1.12"
+  }
+}
