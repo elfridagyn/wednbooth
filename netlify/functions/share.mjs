@@ -74,12 +74,23 @@ const shell = (body) => `<!DOCTYPE html>
     backdrop-filter:blur(20px) saturate(170%);
   }
 
+  /* Logo */
+  .logo{
+    display:block;
+    width:auto;
+    max-width:110px;
+    max-height:46px;
+    margin:0 auto 8px;
+    object-fit:contain;
+  }
+
   h1{font-size:1.05rem;margin:0 0 3px}
   .subtitle{margin:0 0 12px;font-size:.78rem;opacity:.75}
   .desc{margin:0 0 14px;font-size:.76rem;line-height:1.45;opacity:.85}
   p{margin:0}
 
-  img,video{
+  /* Preview foto / GIF / video */
+  .preview{
     display:block;
     max-width:100%;
     max-height:42dvh;
@@ -107,7 +118,6 @@ const shell = (body) => `<!DOCTYPE html>
   .btn:active{transform:scale(.97)}
 
   small{display:block;margin-top:10px;font-size:.68rem;opacity:.65;line-height:1.4}
-  .btn + small{margin-top:10px}
   .desc + small{margin-top:0}
 
   @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
@@ -177,8 +187,8 @@ export default async (req, context) => {
     const isIOS = /iPhone|iPad|iPod/i.test(ua);
 
     const preview = isVideo
-        ? `<video src="${raw}" autoplay loop muted playsinline controls></video>`
-        : `<img src="${raw}" alt="Your wednbOOth ${label}">`;
+        ? `<video class="preview" src="${raw}" autoplay loop muted playsinline controls></video>`
+        : `<img class="preview" src="${raw}" alt="Your wednbOOth ${label}">`;
 
     // iOS + gambar (foto/GIF): tanpa tombol, pakai press & hold.
     // Video tidak bisa di-press & hold, jadi tombol tetap ditampilkan.
@@ -193,6 +203,7 @@ export default async (req, context) => {
         : `<small>Your photos will be available for 24 hours.</small>`;
 
     return htmlResponse(shell(`
+        <img class="logo" src="/LOGO.png" alt="wednbOOth">
         <h1>Your ${label} is ready! ♡</h1>
         <p class="subtitle">Your memories, beautifully captured</p>
         ${preview}
