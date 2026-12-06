@@ -170,6 +170,15 @@
                     <div id="cropMask" class="crop-mask" aria-hidden="true">
                         <div id="cropGuide" class="crop-guide"></div>
                     </div>
+                    <button id="flipCameraBtn" class="flip-camera-btn" type="button" aria-label="Balik kamera"
+                        title="Balik kamera">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path
+                                d="M20 7h-3.5l-1.5-2h-6L7.5 7H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1z" />
+                            <path d="M9 13a3 3 0 0 1 5.2-2M15 13a3 3 0 0 1-5.2 2" />
+                            <path d="M14.5 9.5v1.8h-1.8M9.5 16.5v-1.8h1.8" />
+                        </svg>
+                    </button>
                     <canvas id="retroPreviewCanvas" class="retro-preview-canvas" aria-hidden="true"></canvas>
                     <div class="noise-overlay" aria-hidden="true"></div>
                     <canvas id="headEffectCanvas" class="head-effect-canvas" aria-hidden="true"></canvas>
@@ -195,38 +204,38 @@
                                         src="layout1.png" alt=""><span>1 Foto</span></div>
                                 <div class="layout-item" data-action="setLayout" data-action-args='[2]'><img
                                         src="layout2.png" alt=""><span>2 Foto</span></div>
-                                 <!-- 2 foto -->
+                                <!-- 2 foto -->
                                 <div class="layout-item" data-action="setLayout" data-action-args='["2v-sq"]'><img
                                         src="layouts/layout2__2.png"><span>2 Kotak</span></div>
                                 <div class="layout-item" data-action="setLayout" data-action-args='["2v-rd"]'><img
-                                        src="layouts/layout2__3.png"><span>2 Bulat</span></div>
-                            
+                                        src="layouts/layout2__3.png"><span>2 Rounded</span></div>
+
                                 <!-- 3 foto -->
-                                 <div class="layout-item" data-action="setLayout" data-action-args='[3]'><img
+                                <div class="layout-item" data-action="setLayout" data-action-args='[3]'><img
                                         src="layout3.png" alt=""><span>3 Foto</span></div>
                                 <div class="layout-item" data-action="setLayout" data-action-args='["3v-sq"]'><img
                                         src="layouts/layout3__4.png"><span>3 Kotak</span></div>
                                 <div class="layout-item" data-action="setLayout" data-action-args='["3v-rd"]'><img
-                                        src="layouts/layout3__3.png"><span>3 Bulat</span></div>
+                                        src="layouts/layout3__3.png"><span>3 Rounded</span></div>
                                 <div class="layout-item" data-action="setLayout" data-action-args='["3p"]'><img
                                         src="layouts/layout3__5.png"><span>3 Tegak</span></div>
-    
+
                                 <!-- 4 foto -->
-                                  <div class="layout-item" data-action="setLayout" data-action-args='[4]'><img
+                                <div class="layout-item" data-action="setLayout" data-action-args='[4]'><img
                                         src="layout4.png" alt=""><span>4 Foto</span></div>
                                 <div class="layout-item" data-action="setLayout" data-action-args='["4v-sq"]'><img
                                         src="layouts/layout4__3.png"><span>4 Kotak</span></div>
                                 <div class="layout-item" data-action="setLayout" data-action-args='["4v-rd"]'><img
-                                        src="layouts/layout4__2.png"><span>4 Bulat</span></div>
+                                        src="layouts/layout4__2.png"><span>4 Rounded</span></div>
 
                                 <!-- 6 foto -->
-                                  <div class="layout-item" data-action="setLayout" data-action-args='[6]'><img
+                                <div class="layout-item" data-action="setLayout" data-action-args='[6]'><img
                                         src="layout6.png" alt=""><span>6 Foto</span></div>
-                               
+
                                 <div class="layout-item" data-action="setLayout" data-action-args='["6-sq"]'><img
                                         src="layouts/layout6__3.png"><span>6 Kotak</span></div>
                                 <div class="layout-item" data-action="setLayout" data-action-args='["6-rd"]'><img
-                                        src="layouts/layout6__2.png"><span>6 Bulat</span></div>
+                                        src="layouts/layout6__2.png"><span>6 Rounded</span></div>
                             </div>
                         </div>
                     </div>
@@ -561,13 +570,16 @@
                     </div>
                     <div class="format-actions">
                         <div class="format-options" role="group" aria-label="Pilih format hasil">
-                            <button class="format-option" type="button" data-format="photo" aria-label="Foto JPG" title="Foto JPG" aria-pressed="true" disabled>
+                            <button class="format-option" type="button" data-format="photo" aria-label="Foto JPG"
+                                title="Foto JPG" aria-pressed="true" disabled>
                                 <span class="format-icon" aria-hidden="true"></span>
                             </button>
-                            <button class="format-option" type="button" data-format="live" aria-label="Live Photo" title="Live Photo" aria-pressed="false" disabled>
+                            <button class="format-option" type="button" data-format="live" aria-label="Live Photo"
+                                title="Live Photo" aria-pressed="false" disabled>
                                 <span class="format-icon" aria-hidden="true"></span>
                             </button>
-                            <button class="format-option" type="button" data-format="gif" aria-label="GIF" title="GIF" aria-pressed="false" disabled>
+                            <button class="format-option" type="button" data-format="gif" aria-label="GIF" title="GIF"
+                                aria-pressed="false" disabled>
                                 <span class="format-icon" aria-hidden="true"></span>
                             </button>
                         </div>
@@ -589,18 +601,9 @@
                         </div>
                         <div id="gifPreviewContainer" class="gif-preview-stack" hidden>
                             <img id="gifPreview" class="result-media" alt="Preview GIF">
-                            <img id="gifFramePreview" class="gif-frame-preview-overlay" alt="" aria-hidden="true" hidden>
+                            <img id="gifFramePreview" class="gif-frame-preview-overlay" alt="" aria-hidden="true"
+                                hidden>
                         </div>
-                    </div>
-                    <div id="gifFrameToolbar" class="gif-frame-toolbar" role="group" aria-label="Pilih frame GIF" aria-busy="false" hidden>
-                        <button class="gif-frame-option gif-frame-none" type="button" data-gif-frame="none" aria-label="Tanpa Frame" title="Tanpa Frame" aria-pressed="true">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M5.5 18.5 18.5 5.5"></path></svg>
-                        </button>
-                        <button class="gif-frame-option" type="button" data-gif-frame="structureple" aria-label="Structureple" title="Structureple" aria-pressed="false"><img src="giframe/structureple.png" alt=""></button>
-                        <button class="gif-frame-option" type="button" data-gif-frame="crayoon" aria-label="Crayoon" title="Crayoon" aria-pressed="false"><img src="giframe/crayoon.png" alt=""></button>
-                        <button class="gif-frame-option" type="button" data-gif-frame="baloon" aria-label="Baloon" title="Baloon" aria-pressed="false"><img src="giframe/baloon.png" alt=""></button>
-                        <button class="gif-frame-option" type="button" data-gif-frame="retro" aria-label="Retro" title="Retro" aria-pressed="false"><img src="giframe/retro.png" alt=""></button>
-                        <button class="gif-frame-option" type="button" data-gif-frame="bloomy" aria-label="Bloomy" title="Bloomy" aria-pressed="false"><img src="giframe/bloomy.png" alt=""></button>
                     </div>
                     <button id="downloadSelected" class="btn download-button download-primary" type="button" disabled>
                         <svg class="download-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">

@@ -3,6 +3,13 @@ const isPhoneDevice = userAgentData && typeof userAgentData.mobile === "boolean"
     ? userAgentData.mobile
     : /iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent);
 document.documentElement.classList.toggle("phone-device", isPhoneDevice);
+const isTouchTablet = isPhoneDevice ||
+    /iPad|Android/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+document.documentElement.classList.toggle("touch-device", isTouchTablet);
+
+let facingMode = "user";
+const isMirrored = () => facingMode === "user";
 
 const video = document.getElementById("video");
 const cameraBox = document.querySelector(".camera-box");
@@ -32,9 +39,6 @@ const livePhotoStrip = document.getElementById("livePhotoStrip");
 const livePhotoVideos = document.getElementById("livePhotoVideos");
 const gifPreviewContainer = document.getElementById("gifPreviewContainer");
 const gifPreview = document.getElementById("gifPreview");
-const gifFramePreview = document.getElementById("gifFramePreview");
-const gifFrameToolbar = document.getElementById("gifFrameToolbar");
-const gifFrameButtons = Array.from(document.querySelectorAll(".gif-frame-option"));
 const resetBtn = document.getElementById("reset");
 
 const customColorSwatch = document.getElementById("customColorSwatch");
@@ -44,6 +48,7 @@ const lightSlider = document.getElementById("lightSlider");
 
 const cropMask = document.getElementById("cropMask");
 const cropGuide = document.getElementById("cropGuide");
+const flipCameraBtn = document.getElementById("flipCameraBtn");
 
 const photosContainer = document.getElementById("photosContainer");
 const faqPanel = document.getElementById("faqPanel");
@@ -232,9 +237,6 @@ let livePhotoClips = [];
 let livePhotoPlaybackToken = 0;
 let livePhotoSyncFrame = null;
 let gifDataUrl = null;
-let selectedGifFrame = "none";
-let cachedGifFrame = null;
-let cachedFramedGifDataUrl = null;
 let livePhotoRecorder = null;
 let livePhotoStopTimer = null;
 let livePhotoDrawFrame = null;
@@ -549,8 +551,8 @@ function applyRetroMagentaFilter(ctx, canvas, image) {
     const width = image.naturalWidth || image.width;
     const height = image.naturalHeight || image.height;
 
-    canvas.width = width;
-    canvas.height = height;
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
     ctx.filter = "blur(0.8px)";
     ctx.drawImage(image, 0, 0, width, height);
     ctx.filter = "none";
@@ -722,7 +724,7 @@ async function startCamera() {
         }
         const preferredConstraints = {
             video: {
-                facingMode: "user",
+                facingMode: { ideal: facingMode },
                 width: { ideal: 1280 },
                 height: { ideal: 720 }
             },
@@ -804,7 +806,22 @@ document.addEventListener("click", () => {
 
 startCamera();
 
+async function flipCamera() {
+    if (captureBtn.disabled) return; // jangan balik saat sedang sesi foto
 
+    facingMode = isMirrored() ? "environment" : "user";
+    cameraBox.classList.toggle("rear", !isMirrored());
+
+    smoothedFaces = [];
+    lastDetectionTime = -1;
+    lastVideoTime = -1;
+
+    flipCameraBtn.disabled = true;
+    await startCamera();
+    flipCameraBtn.disabled = false;
+}
+
+flipCameraBtn.addEventListener("click", flipCamera);
 
 function updateDropdownClearance() {
 
@@ -903,20 +920,30 @@ const STRIP_LOGO_W = 0.60;      // lebar logo relatif lebar konten strip
 const STRIP_LOGO_MARGIN = 8;    // margin-top logo
 const STRIP_BOTTOM_SPACE = 28;  // tinggi .strip::after
 const STRIP_MAX_FIT = 1;         // ukuran normal, tidak pernah dibesarkan
-const STRIP_MIN_FIT = 0.8;       // paling kecil 80%
-const STRIP_RESERVED_BELOW = 72; // ruang untuk tombol JPG/GIF + jarak
+const STRIP_MIN_FIT = 0.5;       // paling kecil 80%
+const STRIP_RESERVED_BELOW = 64; // ruang untuk tombol JPG/GIF + jarak
 
 let stripLayout = LAYOUTS[1]; // layout yang dipakai strip saat ini
 function fitStripPreview() {
     if (!strip) return;
 
-    // Di HP panel kanan berada di bawah panel kamera: cukup kecilkan sedikit.
+    const targets = [strip, livePhotoStrip].filter(Boolean);
+    const setFit = (base, fit) => targets.forEach(el => {
+        el.style.setProperty("--strip-base", `${base}px`);
+        el.style.setProperty("--strip-fit", fit);
+    });
+
+    // Di HP panel kanan ada di bawah kamera, tidak perlu dikecilkan
     if (window.matchMedia("(max-width: 768px)").matches) {
-        strip.style.setProperty("--strip-fit", "1");
+        setFit(180, "1");
         return;
     }
 
     const { cols, ratio, count } = photos.length ? stripLayout : currentLayout;
+
+    // Lebar dasar strip, sama seperti tampilan sekarang (165px, grid 6 = 180px)
+    const baseW = count === 6 ? 180 : 165;
+
     const rows = Math.ceil(count / cols);
     const pad = STRIP_PAD * 2;
     const logo = document.getElementById("logoStrip");
@@ -935,29 +962,29 @@ function fitStripPreview() {
 
     const top = strip.getBoundingClientRect().top + window.scrollY;
     const available = window.innerHeight - top - STRIP_RESERVED_BELOW;
-    const fit = (available - c) / (k * 180);
+    const fit = (available - c) / (k * baseW);
 
-    strip.style.setProperty(
-        "--strip-fit",
+    setFit(
+        baseW,
         Math.max(STRIP_MIN_FIT, Math.min(STRIP_MAX_FIT, fit)).toFixed(3)
     );
 }
 /* =========================================================
    LAYOUT + CROP GUIDE
    ========================================================= */
-const GUIDE_FILL = 0.92; // jendela crop memenuhi 92% area preview
 
-// Ukuran jendela crop (px, dalam koordinat preview) sesuai rasio layout aktif
 function getGuideSize() {
     const W = video.clientWidth || cropMask.clientWidth;
     const H = video.clientHeight || cropMask.clientHeight;
     const ratio = currentLayout.ratio;
 
-    let gh = H * GUIDE_FILL;
+    // Coba mentok atas-bawah dulu
+    let gh = H;
     let gw = gh * ratio;
 
-    if (gw > W * GUIDE_FILL) {
-        gw = W * GUIDE_FILL;
+    // Kalau kelebaran, mentok kiri-kanan
+    if (gw > W) {
+        gw = W;
         gh = gw / ratio;
     }
 
@@ -967,10 +994,21 @@ function getGuideSize() {
 function updateCropGuide() {
     if (!cropMask || !cropGuide) return;
 
+    // Samakan posisi & ukuran mask dengan video yang tampil
+    cropMask.style.top = `${video.offsetTop}px`;
+    cropMask.style.height = `${video.clientHeight}px`;
+
     const { gw, gh } = getGuideSize();
-    
+
     cropGuide.style.width = `${gw}px`;
     cropGuide.style.height = `${gh}px`;
+
+    // Canvas preview Retro hanya berisi area crop,
+    // jadi ukurannya harus sama dengan jendela crop (tidak di-zoom)
+    retroPreviewCanvas.style.top =
+        `${video.offsetTop + (video.clientHeight - gh) / 2}px`;
+    retroPreviewCanvas.style.width = `${gw}px`;
+    retroPreviewCanvas.style.height = `${gh}px`;
 }
 
 function setLayout(id) {
@@ -1185,7 +1223,7 @@ function toggleCustomColorPanel(event) {
         customColorPanel.style.display =
         isOpen ? "none" : "flex";
 
-    updateFrameDropdownClearance();
+    updateDropdownClearance();
 
 }
 
@@ -1255,26 +1293,15 @@ function clearResultMedia() {
         preview.removeAttribute("src");
     });
     gifPreview.removeAttribute("src");
-    gifFramePreview.removeAttribute("src");
     livePhotoClips.forEach(clip => URL.revokeObjectURL(clip.url));
     livePhotoClips = [];
     livePhotoVideos.replaceChildren();
     gifDataUrl = null;
-    cachedGifFrame = null;
-    cachedFramedGifDataUrl = null;
-    selectedGifFrame = "none";
-    gifFrameToolbar.hidden = true;
-    gifFrameToolbar.setAttribute("aria-busy", "false");
-    gifFrameButtons.forEach(button => {
-        button.disabled = false;
-        button.setAttribute("aria-pressed", String(button.dataset.gifFrame === "none"));
-    });
     currentResultFormat = "photo";
     photoPreview.hidden = true;
     livePhotoStrip.hidden = true;
     livePhotoStrip.classList.remove("show", "grid-6");
     gifPreviewContainer.hidden = true;
-    gifFramePreview.hidden = true;
     resultPlaceholder.hidden = false;
     downloadSelected.disabled = true;
     formatButtons.forEach(button => {
@@ -1386,7 +1413,6 @@ function setResultFormat(format) {
     photoPreview.hidden = format !== "photo";
     livePhotoStrip.hidden = format !== "live";
     gifPreviewContainer.hidden = format !== "gif";
-    gifFrameToolbar.hidden = format !== "gif";
     formatButtons.forEach(button => {
         button.setAttribute("aria-pressed", String(button.dataset.format === format));
     });
@@ -1399,7 +1425,7 @@ function setResultFormat(format) {
     } else {
         stopLivePhotoPlayback();
         if (format === "gif") {
-            renderSelectedGifPreview();
+            gifPreview.src = gifDataUrl;
             downloadLabel.textContent = "Download GIF";
         } else {
             downloadLabel.textContent = "Download JPG";
@@ -1407,41 +1433,9 @@ function setResultFormat(format) {
     }
 }
 
-function renderSelectedGifPreview() {
-    const cachedPreviewGif = selectedGifFrame === cachedGifFrame
-        ? cachedFramedGifDataUrl
-        : null;
-    gifPreview.src = cachedPreviewGif || gifDataUrl;
-
-    const showOverlay = selectedGifFrame !== "none" && !cachedPreviewGif;
-    gifFramePreview.hidden = !showOverlay;
-    if (showOverlay) {
-        gifFramePreview.src = gifFrameTemplates[selectedGifFrame];
-    } else {
-        gifFramePreview.removeAttribute("src");
-    }
-}
-
 formatButtons.forEach(button => {
     button.addEventListener("click", () => setResultFormat(button.dataset.format));
 });
-
-gifFrameButtons.forEach(button => {
-    button.addEventListener("click", () => setGifFrame(button.dataset.gifFrame));
-});
-
-function setGifFrame(frame) {
-    if (!photos.length || frame === selectedGifFrame) return;
-    const option = gifFrameButtons.find(button => button.dataset.gifFrame === frame);
-    if (!option) return;
-
-    selectedGifFrame = frame;
-    gifFrameButtons.forEach(button => {
-        button.setAttribute("aria-pressed", String(button === option));
-    });
-    renderSelectedGifPreview();
-    statusText.innerText = "Preview GIF diperbarui.";
-}
 
 function recordLivePhoto(sessionId, durationMs, stopAtDuration = false) {
     if (!window.MediaRecorder || !cameraStream || !video.videoWidth || !video.videoHeight ||
@@ -1576,23 +1570,9 @@ function getSupportedVideoExtension() {
     return mimeType.includes("mp4") ? "MP4" : "WebM";
 }
 
-const gifFrameTemplates = {
-    structureple: "giframe/structureple.png",
-    crayoon: "giframe/crayoon.png",
-    baloon: "giframe/baloon.png",
-    retro: "giframe/retro.png",
-    bloomy: "giframe/bloomy.png"
-};
-
-async function createGifFromPhotos(frame = "none") {
+async function createGifFromPhotos() {
     const photoSources = photos.slice();
     if (!photoSources.length) throw new Error("Belum ada foto untuk membuat GIF.");
-
-    const frameSource = frame === "none" ? null : gifFrameTemplates[frame];
-    if (frame !== "none" && !frameSource) {
-        throw new Error("Frame GIF yang dipilih tidak tersedia.");
-    }
-    const frameImage = frameSource ? await loadImage(frameSource) : null;
     const frames = [];
     let firstWidth = 0;
     let firstHeight = 0;
@@ -1610,7 +1590,6 @@ async function createGifFromPhotos(frame = "none") {
         const context = canvas.getContext("2d");
         if (!context) throw new Error("Tidak dapat menyiapkan frame GIF.");
         context.drawImage(image, 0, 0, firstWidth, firstHeight);
-        if (frameImage) context.drawImage(frameImage, 0, 0, firstWidth, firstHeight);
         frames.push(canvas.toDataURL("image/png"));
     }
 
@@ -1659,10 +1638,11 @@ captureBtn.onclick = async () => {
 
     applyFramePreview();
 
-    strip.style.setProperty("--cols", currentLayout.cols);
-    strip.style.setProperty("--strip-w", `${currentLayout.stripWidth}px`);
-    strip.style.setProperty("--radius", `${currentLayout.radius}px`);
-    
+[strip, livePhotoStrip].forEach(el => {
+    el.style.setProperty("--cols", currentLayout.cols);
+    el.style.setProperty("--strip-w", `${currentLayout.stripWidth}px`);
+    el.style.setProperty("--radius", `${currentLayout.radius}px`);
+});
     fitStripPreview();
 
     try {
@@ -1722,8 +1702,6 @@ captureBtn.onclick = async () => {
             .then(gif => {
                 if (sessionId === captureSessionId) {
                     gifDataUrl = gif;
-                    cachedGifFrame = null;
-                    cachedFramedGifDataUrl = null;
                 }
             })
             .catch(error => {
@@ -1884,7 +1862,7 @@ function getCaptureCrop() {
     const vh = video.videoHeight;
     if (!vw || !vh) throw new Error("Video belum siap.");
 
-    const { W, H, gw } = getGuideSize();
+    const { W, H, gw, gh } = getGuideSize();
     const boxRatio = W / H;
     let visibleWidth;
     let visibleHeight;
@@ -1897,10 +1875,10 @@ function getCaptureCrop() {
         visibleHeight = vw / boxRatio;
     }
 
-    const sw = visibleWidth * (gw / W);
-    const sh = sw / currentLayout.ratio;
-    const sx = (vw - sw) / 2;
-    const sy = (vh - sh) / 2;
+    const sw = Math.round(visibleWidth * (gw / W));
+const sh = Math.round(visibleHeight * (gh / H));
+const sx = Math.round((vw - sw) / 2);
+const sy = Math.round((vh - sh) / 2);
 
     return { sx, sy, sw, sh };
 }
@@ -1924,10 +1902,12 @@ function renderCaptureFrame(
     if (!ctx || !mirrorContext) throw new Error("Tidak dapat menyiapkan frame kamera.");
 
     mirrorContext.save();
+if (isMirrored()) {
     mirrorContext.translate(mirrored.width, 0);
     mirrorContext.scale(-1, 1);
-    mirrorContext.drawImage(video, sx, sy, sw, sh, 0, 0, mirrored.width, mirrored.height);
-    mirrorContext.restore();
+}
+mirrorContext.drawImage(video, sx, sy, sw, sh, 0, 0, mirrored.width, mirrored.height);
+mirrorContext.restore();
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (currentFilter === "retro") {
@@ -2239,21 +2219,26 @@ function renderFaceEffect(timestamp) {
         faceEffectSize.height / video.videoHeight
     );
     const cropX = (video.videoWidth * scale - faceEffectSize.width) / 2;
-    const cropY = (video.videoHeight * scale - faceEffectSize.height) / 2;
-    smoothedFaces.forEach(smoothedFace => {
-        const face = {
-            x: faceEffectSize.width - (smoothedFace.x * scale - cropX),
-            y: smoothedFace.y * scale - cropY,
-            noseX: faceEffectSize.width - (smoothedFace.noseX * scale - cropX),
-            noseY: smoothedFace.noseY * scale - cropY,
-            width: smoothedFace.width * scale,
-            height: smoothedFace.height * scale,
-            roll: -smoothedFace.roll,
-            yaw: -smoothedFace.yaw,
-            heartState: smoothedFace
-        };
-        drawFaceEffect(faceEffectContext, currentHeadEffect, face, timestamp);
-    });
+const cropY = (video.videoHeight * scale - faceEffectSize.height) / 2;
+const mirror = isMirrored();
+const flipX = value => mirror
+    ? faceEffectSize.width - (value * scale - cropX)
+    : value * scale - cropX;
+
+smoothedFaces.forEach(smoothedFace => {
+    const face = {
+        x: flipX(smoothedFace.x),
+        y: smoothedFace.y * scale - cropY,
+        noseX: flipX(smoothedFace.noseX),
+        noseY: smoothedFace.noseY * scale - cropY,
+        width: smoothedFace.width * scale,
+        height: smoothedFace.height * scale,
+        roll: mirror ? -smoothedFace.roll : smoothedFace.roll,
+        yaw: mirror ? -smoothedFace.yaw : smoothedFace.yaw,
+        heartState: smoothedFace
+    };
+    drawFaceEffect(faceEffectContext, currentHeadEffect, face, timestamp);
+});
 }
 
 function drawHeadEffect(ctx, width, height, crop) {
@@ -2267,27 +2252,34 @@ function drawHeadEffect(ctx, width, height, crop) {
     const previewCropY = (video.videoHeight * previewScale - faceEffectSize.height) / 2;
     const scaleX = width / crop.sw;
     const scaleY = height / crop.sh;
-    smoothedFaces.forEach(smoothedFace => {
-        const face = {
-            x: (crop.sx + crop.sw - smoothedFace.x) * scaleX,
-            y: (smoothedFace.y - crop.sy) * scaleY,
-            noseX: (crop.sx + crop.sw - smoothedFace.noseX) * scaleX,
-            noseY: (smoothedFace.noseY - crop.sy) * scaleY,
-            width: smoothedFace.width * scaleX,
-            height: smoothedFace.height * scaleY,
-            roll: -smoothedFace.roll,
-            yaw: -smoothedFace.yaw,
-            heartState: smoothedFace
-        };
-        drawFaceEffect(ctx, currentHeadEffect, face, performance.now(), {
-            advanceHearts: false,
-            heartTransform: {
-                scale: 1 / previewScale,
-                offsetX: crop.sw - ((faceEffectSize.width + previewCropX) / previewScale - crop.sx),
-                offsetY: (previewCropY / previewScale) - crop.sy
-            }
-        });
+    const mirror = isMirrored();
+const toCropX = value => mirror
+    ? (crop.sx + crop.sw - value) * scaleX
+    : (value - crop.sx) * scaleX;
+
+smoothedFaces.forEach(smoothedFace => {
+    const face = {
+        x: toCropX(smoothedFace.x),
+        y: (smoothedFace.y - crop.sy) * scaleY,
+        noseX: toCropX(smoothedFace.noseX),
+        noseY: (smoothedFace.noseY - crop.sy) * scaleY,
+        width: smoothedFace.width * scaleX,
+        height: smoothedFace.height * scaleY,
+        roll: mirror ? -smoothedFace.roll : smoothedFace.roll,
+        yaw: mirror ? -smoothedFace.yaw : smoothedFace.yaw,
+        heartState: smoothedFace
+    };
+    drawFaceEffect(ctx, currentHeadEffect, face, performance.now(), {
+        advanceHearts: false,
+        heartTransform: {
+            scale: 1 / previewScale,
+            offsetX: mirror
+                ? crop.sw - ((faceEffectSize.width + previewCropX) / previewScale - crop.sx)
+                : previewCropX / previewScale - crop.sx,
+            offsetY: (previewCropY / previewScale) - crop.sy
+        }
     });
+});
 }
 
 function drawFaceEffect(ctx, effect, face, timestamp, options = {}) {
@@ -3143,38 +3135,12 @@ downloadSelected.onclick = async () => {
             );
         } else if (currentResultFormat === "live" && livePhotoClips.length) {
             const durationSeconds = Math.round((livePhotoClips[0].durationMs || 3000) / 1000);
-            statusText.innerText = `Menyiapkan Live Photo ${durationSeconds} detik x 2...`;
+            statusText.innerText = `Menyiapkan Live Photo...`;
             const result = await createFramedLivePhoto();
             downloadBlob(result.blob, `wednbooth_live.${result.extension}`, iosPreOpenedWindow);
         } else if (currentResultFormat === "gif" && gifDataUrl) {
-            const frame = selectedGifFrame;
-            let gif = frame === "none"
-                ? gifDataUrl
-                : frame === cachedGifFrame
-                    ? cachedFramedGifDataUrl
-                    : null;
-
-            if (!gif) {
-                const frameButton = gifFrameButtons.find(button => button.dataset.gifFrame === frame);
-                const frameLabel = frameButton
-                    ? frameButton.getAttribute("aria-label") || frame
-                    : frame;
-                statusText.innerText = frame === "none"
-                    ? "Menyiapkan GIF..."
-                    : `Menyiapkan GIF dengan frame ${frameLabel}...`;
-                gif = await createGifFromPhotos(frame);
-                if (downloadSessionId !== captureSessionId) {
-                    if (iosPreOpenedWindow) iosPreOpenedWindow.close();
-                    return;
-                }
-                cachedGifFrame = frame;
-                cachedFramedGifDataUrl = gif;
-                if (selectedGifFrame === frame && currentResultFormat === "gif") {
-                    renderSelectedGifPreview();
-                }
-            }
-
-            downloadDataUrl(gif, "wednbooth.gif", iosPreOpenedWindow);
+            statusText.innerText = "Menyiapkan GIF...";
+            downloadDataUrl(gifDataUrl, "wednbooth.gif", iosPreOpenedWindow);
             statusText.innerText = "GIF siap diunduh.";
         } else {
             throw new Error("Format hasil yang dipilih belum tersedia.");
@@ -3226,11 +3192,19 @@ resetBtn.onclick = () => {
 };
 
 function setControlsLocked(locked) {
-        [layoutBtn, filterBtn, headEffectBtn, timerBtn, downloadJPG, downloadGIF].forEach(btn => {
+    [layoutBtn, filterBtn, headEffectBtn, timerBtn].forEach(btn => {
         btn.disabled = locked;
     });
+    formatButtons.forEach(button => {
+        button.disabled = locked;
+    });
     captureBtn.disabled = locked;
-    if (locked) closeAllDropdowns();
+    flipCameraBtn.disabled = locked;
+    if (locked) {
+        closeAllDropdowns();
+    } else {
+        updateFormatAvailability();
+    }
 }
 
 window.addEventListener("pagehide", () => {

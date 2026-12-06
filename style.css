@@ -636,11 +636,8 @@ button {
     top: 10px;
     left: 50%;
     z-index: 1;
-    width: 100%;
-    height: 300px;
-    object-fit: cover;
-    object-position: center;
-    border-radius: 15px;
+    border-radius: 6px;      /* sama dengan .crop-guide */
+    object-fit: fill;
     pointer-events: none;
     transform: translateX(-50%);
 }
@@ -653,7 +650,8 @@ video {
     display: block;
     margin: 0 auto;
     width: 100%;
-    height: 300px;
+    height: auto;
+    aspect-ratio: 16 / 9;
     object-fit: cover;
     border-radius: 15px;
     transform: scaleX(-1);
@@ -667,7 +665,8 @@ video {
     top: 10px;              /* = padding-top .camera-box */
     left: 0;
     width: 100%;
-    height: 300px;          /* = tinggi video */
+    height: auto;          /* = tinggi video */
+    aspect-ratio: 16 / 9;
     border-radius: 15px;
     overflow: hidden;       /* bayangan gelap tidak bocor keluar */
     pointer-events: none;
@@ -681,7 +680,7 @@ video {
     transform: translate(-50%, -50%);
     border: 2px solid #fff;
     border-radius: 6px;
-    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5);  /* area di luar jendela jadi gelap */
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5);
     transition: width 0.25s ease, height 0.25s ease;
     background-image:
         linear-gradient(to right, transparent 33.2%, rgba(255,255,255,.35) 33.2%, rgba(255,255,255,.35) 33.5%, transparent 33.5%, transparent 66.5%, rgba(255,255,255,.35) 66.5%, rgba(255,255,255,.35) 66.8%, transparent 66.8%),
@@ -693,7 +692,8 @@ video {
     top: 10px;
     left: 50%;
     width: 100%;
-    height: 300px;
+    height: auto;
+    aspect-ratio: 16 / 9;
     border-radius: 15px;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
     background-size: 180px 180px;
@@ -1061,8 +1061,6 @@ video {
     display: block;
     width: 100%;
     height: auto;
-    aspect-ratio: 16 / 9;
-    object-fit: cover;
     margin: 0;
     border-radius: 8px;
 }
@@ -1071,15 +1069,19 @@ video {
     transform: none;
     -webkit-transform: none;
     -webkit-filter: none;
+    aspect-ratio: auto;
+    height: auto;
+    object-fit: fill;
 }
 
 .live-photo-videos {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(var(--cols, 1), 1fr);
     gap: 6px;
     width: 100%;
     margin-bottom: 6px;
 }
+.live-photo-videos .strip-frame { border-radius: var(--radius, 8px); }
 
 .live-photo-item {
     display: flex;
@@ -1477,6 +1479,43 @@ video {
    FILTER DROPDOWN
    ========================================================= */
 .dropdown.grid-mode {
+    display: none;
+    position: absolute;
+    top: 110%;
+    left: 0;
+    background: var(--control-mint, #bfeee0);
+    border-radius: 14px;
+    padding: 10px;
+    z-index: 100;
+    box-shadow: 0 2px 0 rgba(47, 62, 70, 0.35);
+
+    /* 2 baris, item mengalir ke samping */
+    grid-template-rows: repeat(2, auto);
+    grid-auto-flow: column;
+    grid-auto-columns: max-content;
+    gap: 4px;
+
+    width: max-content;
+    max-width: min(340px, calc(100vw - 24px));
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-color: var(--purple-deep) transparent;
+    scrollbar-width: thin;
+}
+
+.dropdown.grid-mode::-webkit-scrollbar {
+    height: 5px;
+}
+
+.dropdown.grid-mode::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.dropdown.grid-mode::-webkit-scrollbar-thumb {
+    background: var(--purple-deep);
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    border-radius: 999px;
+}.dropdown.grid-mode {
     display: none;
     position: absolute;
     top: 110%;
@@ -2004,6 +2043,12 @@ video {
     width: 100%;
     margin-bottom: 6px;
 }
+#logoStrip,
+#livePhotoLogo {
+    width: 60%;
+    margin-top: 8px;
+    opacity: 0.9;
+}
 
 #logoStrip {
     width: 60%;
@@ -2050,7 +2095,7 @@ video {
 }
 
 .strip.grid-6 .strip-frame {
-    border-radius: 5px;
+    border-radius: min(var(--radius, 8px), 5px);
 }
 
 .strip::after {
@@ -2532,7 +2577,13 @@ footer {
         width: min(calc(var(--strip-w, 180px) * 0.85 * var(--strip-fit, 1)), var(--machine-width, 180px));
         padding: 10px;
     }
-
+#logoStrip,
+#livePhotoLogo {
+    width: 60%;
+    margin-top: 8px;
+    opacity: 0.9;
+    border-radius: 0;
+}
     #logoStrip {
         width: 60%;
         margin-top: 8px;
@@ -2628,17 +2679,14 @@ footer {
 }
 
 html.phone-device .camera-box > #video,
-html.phone-device .noise-overlay {
+html.phone-device .noise-overlay,
+html.phone-device .crop-mask {
     height: auto;
     aspect-ratio: 4 / 3;
 }
 
 html.phone-device .camera-box > .retro-preview-canvas {
     height: auto;
-    aspect-ratio: 4 / 3;
-}
-
-html.phone-device .strip-frame {
     aspect-ratio: 4 / 3;
 }
 
@@ -2770,11 +2818,7 @@ html.phone-device .strip-frame {
         max-height: 54px;
     }
 
-    .camera-box > #video,
-    .camera-box > .retro-preview-canvas,
-    .camera-box > .noise-overlay {
-        height: 270px;
-    }
+   
 
     .controls {
         gap: 8px;
@@ -2797,4 +2841,63 @@ html.phone-device .strip-frame {
     .shine-text::after {
         animation: none;
     }
+}
+
+/* Strip hasil ikut mengecil sesuai tinggi layar (desktop saja) */
+@media screen and (min-width: 769px) {
+    .photo-result .strip,
+    .photo-result .strip.grid-6 {
+        width: calc(var(--strip-base, 165px) * var(--strip-fit, 1));
+    }
+}
+
+@media screen and (min-width: 769px) {
+    .left-panel {
+        flex: 0 1 auto;
+        width: 46%;              /* sebelumnya 54%, makin kecil angkanya makin kecil card */
+        margin-left: 6%;         /* geser ke tengah, jangan nempel pinggir */
+        padding: 16px;
+    }
+
+    .logo-header { max-height: 50px; }
+}
+
+.flip-camera-btn {
+    display: none;
+    position: absolute;
+    top: 20px;
+    right: 10px;
+    z-index: 5;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    color: #fff;
+    background: rgba(47, 62, 70, 0.55);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    cursor: pointer;
+}
+
+.flip-camera-btn svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.flip-camera-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* hanya HP / tablet */
+html.touch-device .flip-camera-btn { display: grid; }
+
+/* kamera belakang tidak dicerminkan */
+.camera-box.rear #video {
+    transform: none;
+    -webkit-transform: none;
 }
