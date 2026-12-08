@@ -15,7 +15,7 @@
 (function initQrDownload() {
     "use strict";
 
-    const MAX_BYTES = 5 * 1024 * 1024; // Maksimal 5 MB
+    const MAX_BYTES = 6 * 1024 * 1024; // Maksimal 6 MB (batas Netlify Functions)
     let exporting = false;
 
     /* ---------- STYLE ---------- */
@@ -438,6 +438,75 @@
         throw new Error("The selected photo format is not available.");
     }
 
+    async function compressJpegBlob(blob) {
+        const imageUrl = URL.createObjectURL(blob);
+
+        try {
+            const image = await loadImage(imageUrl);
+            const canvas = document.createElement("canvas");
+            let quality = 0.82;
+            let scale = 1;
+
+            for (let attempt = 0; attempt < 16; attempt++) {
+                canvas.width = Math.max(1, Math.round(image.width * scale));
+                canvas.height = Math.max(1, Math.round(image.height * scale));
+                const context = canvas.getContext("2d");
+                if (!context) throw new Error("Tidak dapat mengompres JPG untuk QR.");
+                context.imageSmoothingQuality = "high";
+                context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+                const compressed = await new Promise((resolve, reject) => {
+                    canvas.toBlob(
+                        result => result
+                            ? resolve(result)
+                            : reject(new Error("Gagal mengompres JPG untuk QR.")),
+                        "image/jpeg",
+                        quality
+                    );
+                });
+
+                if (compressed.size <= MAX_BYTES) return compressed;
+
+                if (quality > 0.52) {
+                    quality = Math.max(0.52, quality - 0.1);
+                } else {
+                    scale *= 0.8;
+                    quality = 0.82;
+                }
+            }
+        } finally {
+            URL.revokeObjectURL(imageUrl);
+        }
+
+        throw new Error("JPG masih terlalu besar setelah dikompres.");
+    }
+
+    async function compressForQr(blob) {
+        if (blob.size <= MAX_BYTES) return blob;
+
+        setStatus("File besar, sedang mengompres otomatis...");
+
+        if (blob.type === "image/jpeg") {
+            return await compressJpegBlob(blob);
+        }
+
+        if (blob.type === "image/gif") {
+            for (const maxDimension of [720, 480, 360]) {
+                const compressed = dataUrlToBlob(
+                    await createGifFromPhotos(maxDimension)
+                );
+                if (compressed.size <= MAX_BYTES) return compressed;
+            }
+        } else if (blob.type.startsWith("video/")) {
+            const compressed = await createFramedLivePhoto(1_000_000);
+            if (compressed.blob.size <= MAX_BYTES) return compressed.blob;
+        }
+
+        throw new Error(
+            "File masih lebih dari 6 MB setelah kompresi otomatis. Coba kurangi jumlah foto atau durasi timer."
+        );
+    }
+
 
     /* ---------- SYNC BUTTON STATE ---------- */
 
@@ -503,16 +572,12 @@
         try {
 
             // Export hasil photobooth
-            const blob = await buildExport();
+            let blob = await buildExport();
 
             if (!dialog.open) return;
 
-            // Validasi ukuran file
-            if (blob.size > MAX_BYTES) {
-                throw new Error(
-                    "Your file is a little too big! Try a smaller photo layout."
-                );
-            }
+            blob = await compressForQr(blob);
+            if (!dialog.open) return;
 
             // Upload ke server
             setStatus("Sending your memories to the cloud...");

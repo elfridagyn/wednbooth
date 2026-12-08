@@ -1,6 +1,6 @@
 import { getStore } from "@netlify/blobs";
 
-const MAX_BYTES = 5 * 1024 * 1024;      // batas aman payload Netlify Functions (6 MB)
+const MAX_BYTES = 6 * 1024 * 1024;      // batas payload Netlify Functions (6 MB)
 const TTL_MS = 24 * 60 * 60 * 1000;     // file dihapus setelah 24 jam
 const ALLOWED = {
     "image/jpeg": "jpg",
@@ -35,7 +35,7 @@ export default async (req) => {
 
     const data = await req.arrayBuffer();
     if (!data.byteLength) return json({ error: "File kosong." }, 400);
-    if (data.byteLength > MAX_BYTES) return json({ error: "File terlalu besar (maks 5 MB)." }, 413);
+    if (data.byteLength > MAX_BYTES) return json({ error: "File terlalu besar (maks 6 MB)." }, 413);
 
     const store = getStore("wednbooth-shares");
     await cleanupExpired(store).catch(error => console.warn("Cleanup gagal:", error));

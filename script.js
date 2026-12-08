@@ -235,7 +235,6 @@ let photoCount = 0;
 let currentResultFormat = "photo";
 let livePhotoClips = [];
 let livePhotoPlaybackToken = 0;
-let livePhotoSyncFrame = null;
 let gifDataUrl = null;
 let livePhotoRecorder = null;
 let livePhotoStopTimer = null;
@@ -1298,6 +1297,7 @@ function clearResultMedia() {
     livePhotoVideos.replaceChildren();
     gifDataUrl = null;
     currentResultFormat = "photo";
+    downloadLabel.textContent = "Download JPG";
     photoPreview.hidden = true;
     livePhotoStrip.hidden = true;
     livePhotoStrip.classList.remove("show", "grid-6");
@@ -1324,10 +1324,6 @@ function updateFormatAvailability() {
 
 function stopLivePhotoPlayback() {
     livePhotoPlaybackToken += 1;
-    if (livePhotoSyncFrame !== null) {
-        cancelAnimationFrame(livePhotoSyncFrame);
-        livePhotoSyncFrame = null;
-    }
     livePhotoVideos.querySelectorAll("video").forEach(preview => preview.pause());
 }
 
@@ -1374,27 +1370,6 @@ async function startLivePhotoPlayback() {
         });
         await Promise.all(previews.map(preview => preview.play()));
         if (playbackToken !== livePhotoPlaybackToken || currentResultFormat !== "live") return;
-
-        const master = previews[0];
-        const synchronizePlayback = () => {
-            if (playbackToken !== livePhotoPlaybackToken || currentResultFormat !== "live") {
-                livePhotoSyncFrame = null;
-                return;
-            }
-
-            previews.slice(1).forEach(preview => {
-                if (preview.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
-                const duration = preview.duration;
-                const targetTime = Number.isFinite(duration) && duration > 0
-                    ? master.currentTime % duration
-                    : master.currentTime;
-                if (Math.abs(preview.currentTime - targetTime) > 0.1) {
-                    preview.currentTime = targetTime;
-                }
-            });
-            livePhotoSyncFrame = requestAnimationFrame(synchronizePlayback);
-        };
-        livePhotoSyncFrame = requestAnimationFrame(synchronizePlayback);
     } catch (error) {
         if (playbackToken !== livePhotoPlaybackToken) return;
         previews.forEach(preview => preview.pause());
@@ -1419,7 +1394,7 @@ function setResultFormat(format) {
 
     if (format === "live") {
         livePhotoStrip.classList.add("show");
-        livePhotoStrip.classList.toggle("grid-6", currentLayout.count === 6);
+        livePhotoStrip.classList.toggle("grid-6", stripLayout.count === 6);
         startLivePhotoPlayback();
         downloadLabel.textContent = "Download Live Photo";
     } else {
@@ -1570,35 +1545,42 @@ function getSupportedVideoExtension() {
     return mimeType.includes("mp4") ? "MP4" : "WebM";
 }
 
-async function createGifFromPhotos() {
+async function createGifFromPhotos(maxDimension = 0) {
     const photoSources = photos.slice();
     if (!photoSources.length) throw new Error("Belum ada foto untuk membuat GIF.");
     const frames = [];
     let firstWidth = 0;
     let firstHeight = 0;
+    let frameWidth = 0;
+    let frameHeight = 0;
 
     for (let index = 0; index < photoSources.length; index++) {
         const image = await loadImage(photoSources[index]);
         if (index === 0) {
             firstWidth = image.width;
             firstHeight = image.height;
+            const scale = maxDimension > 0
+                ? Math.min(1, maxDimension / Math.max(firstWidth, firstHeight))
+                : 1;
+            frameWidth = Math.max(1, Math.round(firstWidth * scale));
+            frameHeight = Math.max(1, Math.round(firstHeight * scale));
         }
 
         const canvas = document.createElement("canvas");
-        canvas.width = firstWidth;
-        canvas.height = firstHeight;
+        canvas.width = frameWidth;
+        canvas.height = frameHeight;
         const context = canvas.getContext("2d");
         if (!context) throw new Error("Tidak dapat menyiapkan frame GIF.");
-        context.drawImage(image, 0, 0, firstWidth, firstHeight);
+        context.drawImage(image, 0, 0, frameWidth, frameHeight);
         frames.push(canvas.toDataURL("image/png"));
     }
 
     return await new Promise((resolve, reject) => {
         gifshot.createGIF({
             images: frames,
-            interval: 0.7,
-            gifWidth: firstWidth,
-            gifHeight: firstHeight
+            interval: 0.5,
+            gifWidth: frameWidth,
+            gifHeight: frameHeight
         }, result => {
             if (result.error) {
                 reject(new Error(result.errorMsg || "GIF gagal dibuat."));
@@ -2899,7 +2881,7 @@ function downloadBlob(blob, filename, preOpenedWindow) {
     statusText.innerText = "Download success!";
 }
 
-async function recordCanvasVideo(canvas, renderFrame, durationMs, mimeType) {
+async function recordCanvasVideo(canvas, renderFrame, durationMs, mimeType, videoBitsPerSecond) {
     let stream;
     let recorder;
     let animationFrame;
@@ -2908,8 +2890,11 @@ async function recordCanvasVideo(canvas, renderFrame, durationMs, mimeType) {
     try {
         renderFrame();
         stream = canvas.captureStream(24);
-        recorder = mimeType
-            ? new MediaRecorder(stream, { mimeType })
+        const recorderOptions = {};
+        if (mimeType) recorderOptions.mimeType = mimeType;
+        if (videoBitsPerSecond) recorderOptions.videoBitsPerSecond = videoBitsPerSecond;
+        recorder = Object.keys(recorderOptions).length
+            ? new MediaRecorder(stream, recorderOptions)
             : new MediaRecorder(stream);
 
         return await new Promise((resolve, reject) => {
@@ -2952,7 +2937,7 @@ async function recordCanvasVideo(canvas, renderFrame, durationMs, mimeType) {
     }
 }
 
-async function createFramedLivePhoto() {
+async function createFramedLivePhoto(videoBitsPerSecond) {
     const previewVideos = Array.from(livePhotoVideos.querySelectorAll("video"));
     const framePattern = currentFramePattern;
     const frameColor = currentFrameColor;
@@ -2969,14 +2954,10 @@ async function createFramedLivePhoto() {
     const sources = livePhotoClips.map(() => {
         const source = document.createElement("video");
         source.muted = true;
-        source.loop = true;
         source.playsInline = true;
         source.preload = "auto";
         return source;
     });
-
-    let segmentUrl;
-    let segmentVideo;
 
     try {
         await Promise.all(sources.map((source, index) => new Promise((resolve, reject) => {
@@ -3048,55 +3029,16 @@ async function createFramedLivePhoto() {
             canvas,
             renderStripFrame,
             segmentDurationMs,
-            mimeType
+            mimeType,
+            videoBitsPerSecond
         );
 
         sources.forEach(source => source.pause());
-        segmentUrl = URL.createObjectURL(framedSegment);
-        segmentVideo = document.createElement("video");
-        segmentVideo.muted = true;
-        segmentVideo.loop = true;
-        segmentVideo.playsInline = true;
-        segmentVideo.preload = "auto";
-        await new Promise((resolve, reject) => {
-            segmentVideo.onloadeddata = resolve;
-            segmentVideo.onerror = () => reject(new Error("Tidak dapat mengulang video ber-frame."));
-            segmentVideo.src = segmentUrl;
-            if (segmentVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) resolve();
-        });
-        await segmentVideo.play();
-
-        const repeatedCanvas = document.createElement("canvas");
-        repeatedCanvas.width = canvas.width;
-        repeatedCanvas.height = canvas.height;
-        const repeatedContext = repeatedCanvas.getContext("2d");
-        if (!repeatedContext) throw new Error("Tidak dapat menyiapkan pengulangan video.");
-        const renderRepeatedFrame = () => {
-            repeatedContext.drawImage(
-                segmentVideo,
-                0,
-                0,
-                repeatedCanvas.width,
-                repeatedCanvas.height
-            );
-        };
-        const repeatedVideo = await recordCanvasVideo(
-            repeatedCanvas,
-            renderRepeatedFrame,
-            segmentDurationMs * 2,
-            mimeType
-        );
         return {
-            blob: repeatedVideo,
-            extension: repeatedVideo.type.includes("mp4") ? "mp4" : "webm"
+            blob: framedSegment,
+            extension: framedSegment.type.includes("mp4") ? "mp4" : "webm"
         };
     } finally {
-        if (segmentVideo) {
-            segmentVideo.pause();
-            segmentVideo.removeAttribute("src");
-            segmentVideo.load();
-        }
-        if (segmentUrl) URL.revokeObjectURL(segmentUrl);
         sources.forEach(source => {
             source.pause();
             source.removeAttribute("src");
@@ -3182,9 +3124,18 @@ resetBtn.onclick = () => {
 
     setFilter("none", "Normal");
 
+    setHeadEffect("none", "Off");
+
     setLayout(1);
 
     setTimer(0, "Off");
+
+    if (hueSlider) hueSlider.value = "330";
+    if (lightSlider) lightSlider.value = "70";
+    updateLightSliderGradient();
+    syncCustomSwatch(hslToHex(330, 85, 70));
+    if (customColorPanel) customColorPanel.style.display = "none";
+    setControlsLocked(false);
 
     statusText.innerText =
         "Reset selesai";
@@ -3192,9 +3143,11 @@ resetBtn.onclick = () => {
 };
 
 function setControlsLocked(locked) {
-    [layoutBtn, filterBtn, headEffectBtn, timerBtn].forEach(btn => {
+    layoutBtn.disabled = locked;
+    [filterBtn, headEffectBtn].forEach(btn => {
         btn.disabled = locked;
     });
+    timerBtn.disabled = locked;
     formatButtons.forEach(button => {
         button.disabled = locked;
     });

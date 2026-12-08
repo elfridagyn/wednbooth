@@ -182,7 +182,7 @@ button {
 
 .faq-panel[popover] {
     position: fixed;
-    inset: 82px clamp(12px, 7.4vw, 100px) auto auto;
+    inset: 82px max(64px, calc((100vw - 1080px) / 2)) auto auto;
     width: min(360px, calc(100vw - 24px));
     max-height: min(72vh, 560px);
     overflow: hidden;
@@ -194,6 +194,12 @@ button {
     background: linear-gradient(155deg, #ffffff 0%, #fffafd 70%, #fff1f5 100%);
     box-shadow: 0 14px 32px rgba(72, 47, 82, 0.18);
     font-family: var(--font);
+}
+
+@media (max-width: 900px) {
+    .faq-panel[popover] {
+        right: 20px;
+    }
 }
 
 .help-view {
