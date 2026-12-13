@@ -2956,6 +2956,7 @@ async function createFramedLivePhoto(videoBitsPerSecond) {
         source.muted = true;
         source.playsInline = true;
         source.preload = "auto";
+        source.loop = true;
         return source;
     });
 
@@ -3028,7 +3029,7 @@ async function createFramedLivePhoto(videoBitsPerSecond) {
         const framedSegment = await recordCanvasVideo(
             canvas,
             renderStripFrame,
-            segmentDurationMs,
+            segmentDurationMs * 3,
             mimeType,
             videoBitsPerSecond
         );
