@@ -1,0 +1,329 @@
+.layout-admin {
+    width: min(1040px, calc(100% - 32px));
+    flex: 1 0 auto;
+    margin: 30px auto 48px;
+    font-family: var(--font);
+}
+
+.admin-heading {
+    margin: 0 auto 24px;
+    text-align: center;
+}
+
+.admin-heading .eyebrow {
+    color: var(--purple-deep);
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+}
+
+.admin-heading h1 {
+    margin: 4px 0 8px;
+    font-size: clamp(2rem, 5vw, 3rem);
+    line-height: 1.05;
+}
+
+.admin-heading > p:last-child,
+.editor-heading p,
+.saved-heading p,
+.admin-card > p {
+    color: #59666c;
+}
+
+.admin-card {
+    margin: 18px 0;
+    padding: clamp(18px, 3vw, 28px);
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    border-radius: 22px;
+    background: rgba(255, 253, 251, 0.82);
+    box-shadow: 0 8px 26px rgba(47, 62, 70, 0.13);
+    backdrop-filter: blur(14px);
+}
+
+.admin-card h2,
+.editor-heading h2 {
+    margin: 0 0 6px;
+    color: var(--ink);
+    font-size: 1.3rem;
+}
+
+.admin-card form {
+    display: grid;
+    gap: 12px;
+    max-width: 420px;
+    margin-top: 20px;
+}
+
+.admin-card label {
+    display: grid;
+    gap: 6px;
+    font-weight: 700;
+}
+
+.admin-card input,
+.admin-card select {
+    width: 100%;
+    min-height: 42px;
+    padding: 9px 12px;
+    border: 1px solid rgba(47, 62, 70, 0.3);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--ink);
+    font: inherit;
+}
+
+.admin-card input[type="file"] {
+    padding: 7px;
+}
+
+.admin-primary,
+.admin-secondary {
+    min-height: 42px;
+    padding: 9px 16px;
+    border: 1px solid rgba(47, 62, 70, 0.25);
+    border-radius: 999px;
+    color: var(--ink);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 3px 0 rgba(47, 62, 70, 0.2);
+}
+
+.admin-primary {
+    background: #f3b6c1;
+}
+
+.admin-secondary {
+    background: #e6d6ef;
+}
+
+.admin-primary:disabled,
+.admin-secondary:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.admin-primary:not(:disabled):hover,
+.admin-secondary:not(:disabled):hover {
+    filter: brightness(0.97);
+}
+
+.admin-note,
+.admin-status {
+    margin-top: 12px;
+    font-size: 0.9rem;
+}
+
+.admin-note {
+    max-width: 65ch;
+    color: #59666c;
+}
+
+.admin-status:empty {
+    display: none;
+}
+
+.admin-status.is-error {
+    color: #a32150;
+}
+
+.admin-status.is-success {
+    color: #286644;
+}
+
+.editor-heading,
+.saved-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 26px 0 14px;
+}
+
+.editor-heading > div,
+.saved-heading > div {
+    min-width: 0;
+}
+
+.layout-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(150px, 0.55fr);
+    gap: 14px;
+}
+
+.layout-fields label:first-child {
+    grid-column: 1;
+}
+
+.layout-fields label:nth-child(2) {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+.layout-fields label:nth-child(3) {
+    grid-column: 1 / -1;
+}
+
+.slot-instructions {
+    margin: 24px 0 12px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #f5eaf8;
+    line-height: 1.5;
+}
+
+.editor-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 220px;
+    gap: 20px;
+    align-items: start;
+}
+
+.preview-shell {
+    display: grid;
+    min-height: 220px;
+    place-items: center;
+    overflow: hidden;
+    border: 1px dashed rgba(47, 62, 70, 0.35);
+    border-radius: 14px;
+    background-color: #fff;
+    background-image: linear-gradient(45deg, #eee 25%, transparent 25%),
+        linear-gradient(-45deg, #eee 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #eee 75%),
+        linear-gradient(-45deg, transparent 75%, #eee 75%);
+    background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    background-size: 16px 16px;
+}
+
+#layoutPreview {
+    display: block;
+    max-width: 100%;
+    max-height: 62vh;
+    height: auto;
+    touch-action: none;
+    cursor: crosshair;
+}
+
+#layoutPreview[hidden] {
+    display: none;
+}
+
+#previewPlaceholder {
+    padding: 24px;
+    color: #59666c;
+    text-align: center;
+}
+
+.slot-tools {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+}
+
+.slot-tools > p {
+    color: #59666c;
+    font-size: 0.9rem;
+}
+
+.slot-tools .slot-count {
+    color: var(--ink);
+    font-size: 1rem;
+    font-weight: 800;
+}
+
+.saved-layouts {
+    display: grid;
+    gap: 10px;
+}
+
+.saved-layout {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+    padding: 10px;
+    border: 1px solid rgba(47, 62, 70, 0.12);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.75);
+}
+
+.saved-layout img {
+    display: block;
+    width: 64px;
+    height: 64px;
+    border-radius: 8px;
+    object-fit: contain;
+    background-color: #fff;
+    background-image: linear-gradient(45deg, #eee 25%, transparent 25%),
+        linear-gradient(-45deg, #eee 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #eee 75%),
+        linear-gradient(-45deg, transparent 75%, #eee 75%);
+    background-size: 12px 12px;
+}
+
+.saved-layout h3 {
+    overflow-wrap: anywhere;
+    font-size: 1rem;
+}
+
+.saved-layout p {
+    color: #59666c;
+    font-size: 0.85rem;
+}
+
+.saved-layout button {
+    white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+    .layout-admin {
+        width: calc(100% - 24px);
+        margin-top: 20px;
+    }
+
+    .editor-workspace {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .slot-tools {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .slot-tools > p,
+    .slot-tools .slot-count,
+    .slot-tools #saveStatus {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 480px) {
+    .layout-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .layout-fields label:first-child,
+    .layout-fields label:nth-child(2),
+    .layout-fields label:nth-child(3) {
+        grid-column: 1;
+        grid-row: auto;
+    }
+
+    .editor-heading,
+    .saved-heading {
+        align-items: center;
+    }
+
+    .saved-layout {
+        grid-template-columns: 48px minmax(0, 1fr);
+    }
+
+    .saved-layout img {
+        width: 48px;
+        height: 48px;
+    }
+
+    .saved-layout button {
+        grid-column: 2;
+        justify-self: start;
+    }
+}

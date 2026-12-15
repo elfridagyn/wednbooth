@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Layout Frame Editor | wednbOOth</title>
+  <link rel="icon" href="/logobg.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="layoutframe.css">
+</head>
+<body>
+  <header class="nav app-nav">
+    <div class="wrap">
+      <a href="index.html" class="logo" aria-label="wednbOOth">
+        <span aria-hidden="true">wedn<span class="hl">b<span class="eye"><i></i></span><span class="eye"><i></i></span>th</span></span>
+      </a>
+      <nav class="nav-actions" aria-label="Main navigation">
+        <a class="manual-mode-link" href="app.html" title="Go to Booth Mode">Booth Mode</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="layout-admin">
+    <header class="admin-heading">
+      <p class="eyebrow">ADMIN TOOL</p>
+      <h1>Layout Frame Editor</h1>
+      <p>Upload a PNG design, mark each photo area, and publish it to Manual Mode.</p>
+    </header>
+
+    <section id="loginView" class="admin-card" aria-labelledby="loginTitle">
+      <h2 id="loginTitle">Admin login</h2>
+      <p>Masuk untuk mengelola layout yang tampil di Manual Mode.</p>
+      <form id="loginForm">
+        <label for="adminPassword">Admin password</label>
+        <input id="adminPassword" name="password" type="password" autocomplete="current-password" required>
+        <button class="admin-primary" type="submit">Log in</button>
+      </form>
+      <p id="loginStatus" class="admin-status" role="status" aria-live="polite"></p>
+      <p class="admin-note">Admin perlu mengatur <code>LAYOUTFRAME_ADMIN_PASSWORD</code> (minimal 16 karakter) di environment variables Netlify sebelum login.</p>
+    </section>
+
+    <section id="editorView" class="admin-editor" aria-label="Layout editor" hidden>
+      <div class="editor-heading">
+        <div>
+          <h2>Create a layout</h2>
+          <p>Gunakan PNG dengan area foto transparan agar foto yang diambil terlihat di dalamnya.</p>
+        </div>
+        <button id="logoutButton" class="admin-secondary" type="button">Log out</button>
+      </div>
+
+      <form id="layoutForm" class="admin-card">
+        <div class="layout-fields">
+          <label for="layoutName">Layout name
+            <input id="layoutName" name="name" type="text" maxlength="60" required>
+          </label>
+          <label for="layoutCategory">Category
+            <select id="layoutCategory" name="category" required>
+              <option value="Single">Single</option>
+              <option value="Strip">Strip</option>
+              <option value="Grid">Grid</option>
+            </select>
+          </label>
+          <label for="layoutPng">PNG design
+            <input id="layoutPng" name="png" type="file" accept="image/png,.png" required>
+          </label>
+        </div>
+
+        <div class="slot-instructions">
+          <strong>Atur area foto:</strong> drag di ruang kosong untuk membuat area. Drag area yang sudah dibuat untuk memindahkannya; tarik handle ungu untuk mengubah ukurannya.
+        </div>
+
+        <div class="editor-workspace">
+          <div class="preview-shell">
+            <canvas id="layoutPreview" aria-label="Pratinjau PNG dan area foto" hidden></canvas>
+            <p id="previewPlaceholder">Pilih PNG untuk mulai mengatur area foto.</p>
+          </div>
+          <aside class="slot-tools">
+            <p id="slotCount" class="slot-count" aria-live="polite">Belum ada area foto</p>
+            <p>Setiap kotak akan diisi satu foto. Maksimal 8 area per layout.</p>
+            <button id="undoSlot" class="admin-secondary" type="button" disabled>Undo area terakhir</button>
+            <button id="removeSlot" class="admin-secondary" type="button" disabled>Hapus area terpilih</button>
+            <button id="saveLayout" class="admin-primary" type="submit" disabled>Publish layout</button>
+            <p id="saveStatus" class="admin-status" role="status" aria-live="polite"></p>
+          </aside>
+        </div>
+      </form>
+
+      <section class="admin-card saved-card" aria-labelledby="savedTitle">
+        <div class="saved-heading">
+          <div>
+            <h2 id="savedTitle">Published layouts</h2>
+            <p>Layout ini tersedia bagi semua pengunjung Manual Mode.</p>
+          </div>
+          <button id="refreshLayouts" class="admin-secondary" type="button">Refresh</button>
+        </div>
+        <p id="savedStatus" class="admin-status" role="status" aria-live="polite"></p>
+        <div id="savedLayouts" class="saved-layouts"></div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <div class="wrap">
+      <p>&copy; 2026 wednbOOth | All Rights Reserved</p>
+      <p>Made with <span>♡</span> for your special moments</p>
+    </div>
+  </footer>
+
+  <script src="layoutframe.js" defer></script>
+</body>
+</html>

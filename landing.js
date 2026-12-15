@@ -16,6 +16,30 @@
   },3600);
   window.addEventListener('pointermove', function(e){ look(e.clientX, e.clientY); });
 
+  var modeTabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"][aria-controls]'));
+  modeTabs.forEach(function(tab, index){
+    tab.addEventListener('click', function(){ activateModeTab(index, false); });
+    tab.addEventListener('keydown', function(e){
+      var nextIndex = index;
+      if (e.key === 'ArrowRight') nextIndex = (index + 1) % modeTabs.length;
+      else if (e.key === 'ArrowLeft') nextIndex = (index + modeTabs.length - 1) % modeTabs.length;
+      else if (e.key === 'Home') nextIndex = 0;
+      else if (e.key === 'End') nextIndex = modeTabs.length - 1;
+      else return;
+      e.preventDefault();
+      activateModeTab(nextIndex, true);
+    });
+  });
+  function activateModeTab(index, moveFocus){
+    modeTabs.forEach(function(tab, tabIndex){
+      var selected = tabIndex === index;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      document.getElementById(tab.getAttribute('aria-controls')).hidden = !selected;
+    });
+    if (moveFocus) modeTabs[index].focus();
+  }
+
   // Hitung mundur hero lalu 4 foto terisi satu per satu
   var stage = document.getElementById('stage');
   var count = stage.querySelector('.count');

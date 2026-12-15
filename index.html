@@ -55,7 +55,8 @@
         <p class="tag">Say cheese, keep the memories.</p>
         <p class="lead">Your free online photobooth. Pick a layout, strike a pose, and walk away with memories worth keeping. Free, no sign-up, no install.</p>
         <div class="cta-row">
-          <a href="app.html" class="btn">Start Capture</a>
+          <a href="manual.html" class="btn light">Manual Mode</a>
+          <a href="app.html" class="btn">Booth Mode</a>
           <small>Just tap and smile!</small>
         </div>
       </div>
@@ -84,15 +85,30 @@
   <!-- CARA PAKAI -->
   <section id="how-it-works" class="blk how">
     <div class="wrap">
-      <h2>Five steps to a photo you'll keep.</h2>
-      <p class="sub">No sign-up, no app, no fuss. Just you, the camera, and a really good pose.</p>
-      <ol class="steps">
-        <li><span class="n">1</span><h3>Say hi to the camera</h3><p>Allow camera access and let your best angle shine.</p></li>
-        <li><span class="n">2</span><h3>Style your strip</h3><p>Choose a layout, filter, effect, timer, and frame that feel like you.</p></li>
-        <li><span class="n">3</span><h3>Strike a pose</h3><p>Hit the “AMBIL FOTO” (take photo) button and fill every slot on your strip.</p></li>
-        <li><span class="n">4</span><h3>Pick your keepers</h3><p>Not feeling one? Retake it until it’s just right.</p></li>
-        <li><span class="n">5</span><h3>Take it home</h3>        <p>Choose Foto, Live Photo, or GIF, then download your favorite version.</p></li>
-      </ol>
+      <h2>Two ways to make a photo you'll keep.</h2>
+      <p class="sub">Choose the capture style that feels right for you.</p>
+      <div class="mode-tabs" role="tablist" aria-label="Photobooth modes">
+        <button id="booth-mode-tab" class="mode-tab" type="button" role="tab" aria-selected="true" aria-controls="booth-mode-panel" tabindex="0">Booth Mode</button>
+        <button id="manual-mode-tab" class="mode-tab" type="button" role="tab" aria-selected="false" aria-controls="manual-mode-panel" tabindex="-1">Manual Mode</button>
+      </div>
+      <section id="booth-mode-panel" class="mode-panel" role="tabpanel" aria-labelledby="booth-mode-tab" tabindex="0">
+        <ol class="steps">
+          <li><span class="n">1</span><h3>Say hi to the camera</h3><p>Allow camera access and choose a layout for your photo strip.</p></li>
+          <li><span class="n">2</span><h3>Style your strip</h3><p>Choose a filter, effect, timer, and frame before you start.</p></li>
+          <li><span class="n">3</span><h3>Strike a pose</h3><p>Press “AMBIL FOTO” once and Booth Mode automatically captures every photo in your layout.</p></li>
+          <li><span class="n">4</span><h3>Review your shots</h3><p>Want another take? Start the capture again and make a new set.</p></li>
+          <li><span class="n">5</span><h3>Download your keepsake</h3><p>Choose Foto, Live Photo, or GIF, then download your favorite version.</p></li>
+        </ol>
+      </section>
+      <section id="manual-mode-panel" class="mode-panel" role="tabpanel" aria-labelledby="manual-mode-tab" tabindex="0" hidden>
+        <ol class="steps">
+          <li><span class="n">1</span><h3>Choose a layout</h3><p>Browse the layouts and pick the shape for your photo strip.</p></li>
+          <li><span class="n">2</span><h3>Capture your photos</h3><p>Allow camera access and take each photo yourself, or upload photos from your device.</p></li>
+          <li><span class="n">3</span><h3>Retake any shot</h3><p>Click a photo in your shots list to replace just that photo.</p></li>
+          <li><span class="n">4</span><h3>Make it yours</h3><p>Choose a frame, add stickers, arrange photos, and customize the logo, text, date, or time.</p></li>
+          <li><span class="n">5</span><h3>Save your strip</h3><p>Press Done, then download the PNG or use QR Download.</p></li>
+        </ol>
+      </section>
     </div>
   </section>
 
@@ -142,6 +158,10 @@
         <details open>
           <summary>How do I use this site?</summary>
           <p>Allow camera access, set your layout, filter, effect, timer, and frame, then press the “AMBIL FOTO” (take photo) button until every slot is filled. Check the results, choose Foto, Live Photo, or GIF, then download your preferred format.</p>
+        </details>
+        <details>
+          <summary>What’s the difference between Booth Mode and Manual Mode?</summary>
+          <p>Booth Mode automatically captures every photo in your layout after you press “AMBIL FOTO.” Manual Mode lets you take or upload photos individually, retake specific shots, and customize your strip with frames, stickers, photo arrangement, and branding before downloading.</p>
         </details>
         <details>
           <summary>Can I change the frame after taking photos?</summary>

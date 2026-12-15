@@ -79,6 +79,11 @@ h2{color:var(--purple-deep);font-size:clamp(2.2rem,5.2vw,3.8rem);font-weight:800
 /* HOW */
 .how{background:rgba(47,62,70,.8);color:#fff}
 .how h2{color:#fff}.how .sub{color:#e9d8ee}
+.mode-tabs{display:flex;justify-content:center;gap:8px;width:fit-content;max-width:100%;margin:36px auto 0;padding:6px;border:1px solid rgba(255,255,255,.28);border-radius:999px;background:rgba(255,255,255,.08)}
+.mode-tab{border:0;border-radius:999px;padding:11px 24px;background:transparent;color:#fff;font:inherit;font-weight:700;cursor:pointer;transition:background .2s,color .2s,transform .2s}
+.mode-tab:hover{background:rgba(255,255,255,.14)}
+.mode-tab[aria-selected=true]{background:var(--butter);color:var(--ink);box-shadow:0 3px 0 rgba(0,0,0,.2)}
+.mode-panel .steps{margin-top:42px}
 .steps{list-style:none;padding:0;margin-top:56px;display:grid;grid-template-columns:repeat(5,1fr);gap:18px;position:relative}
 .steps::before{content:"";position:absolute;top:28px;left:5%;right:5%;border-top:3px dashed rgba(255,226,122,.45)}
 .steps li{position:relative}
@@ -167,6 +172,9 @@ footer span{color:var(--hot)}
   .steps::before{display:none}
   .steps li{display:grid;grid-template-columns:58px 1fr;gap:0 16px}
   .steps .n{grid-row:span 2;margin:0}
+  .mode-tabs{margin-top:28px}
+  .mode-tab{padding:10px 20px}
+  .mode-panel .steps{margin-top:32px}
   .feat-grid{grid-template-columns:1fr}
   .f,.f.w{grid-column:auto}
   .faq .wrap{grid-template-columns:1fr}
