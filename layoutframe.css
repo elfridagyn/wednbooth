@@ -414,3 +414,23 @@
 @media(max-width:520px){
   .login-logo img{width:128px}
 }
+
+.layout-size-guide{margin-bottom:20px}
+.layout-size-guide>p{line-height:1.5}
+.layout-size-guide ul{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(230px,1fr));
+  gap:8px;
+  margin:12px 0;
+  padding:0;
+  list-style:none;
+}
+.layout-size-guide li{
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  padding:10px 12px;
+  border-radius:12px;
+  background:#f8f5f9;
+}
+.layout-size-guide li span{color:var(--muted);font-size:.84rem}
