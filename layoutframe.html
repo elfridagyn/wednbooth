@@ -147,7 +147,7 @@
 
           <section data-subpanel="layout-add" hidden>
             <h1>Tambah layout</h1>
-            <p class="panel-intro">Atur ukuran kanvas dan posisi area foto. Layout ini bisa dipadukan dengan motif frame di Manual Mode.</p>
+            <p class="panel-intro">Pilih ukuran berdasarkan layout bawaan, tentukan orientasi, lalu atur posisi area foto. Layout ini bisa dipadukan dengan motif frame di Manual Mode.</p>
             <form id="frameLayoutForm" class="card asset-form frame-layout-form">
               <label for="frameLayoutName">Nama layout</label>
               <input id="frameLayoutName" name="name" type="text" maxlength="60" required>
@@ -156,13 +156,25 @@
                 <option>Single</option><option>Strip</option><option>Grid</option>
               </select>
               <div class="frame-size-fields">
-                <label for="frameLayoutWidth">Lebar (px)
-                  <input id="frameLayoutWidth" name="width" type="number" min="100" max="4000" step="50" value="800" required>
+                <label for="frameLayoutPreset">Ukuran layout
+                  <select id="frameLayoutPreset" name="sizePreset" required>
+                    <option value="single">1 Foto · Single</option>
+                    <option value="two-strip">2 Foto · Strip</option>
+                    <option value="three-strip">3 Foto · Strip</option>
+                    <option value="three-tall-strip">3 Tegak · Strip</option>
+                    <option value="four-strip">4 Foto · Strip</option>
+                    <option value="four-grid">4 Foto · Grid</option>
+                    <option value="six-grid">6 Foto · Grid</option>
+                  </select>
                 </label>
-                <label for="frameLayoutHeight">Tinggi (px)
-                  <input id="frameLayoutHeight" name="height" type="number" min="100" max="4000" step="50" value="1200" required>
+                <label for="frameLayoutOrientation">Orientasi
+                  <select id="frameLayoutOrientation" name="orientation" required>
+                    <option value="portrait">Portrait</option>
+                    <option value="landscape">Landscape</option>
+                  </select>
                 </label>
               </div>
+              <p id="frameLayoutDimensions" class="muted" aria-live="polite"></p>
               <h2>Area foto</h2>
               <p class="muted">Geser untuk membuat area foto. Pilih area untuk memindah, mengubah ukuran, atau menduplikatnya (maks. 8).</p>
               <div class="preview frame-layout-preview">

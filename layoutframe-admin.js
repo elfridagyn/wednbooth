@@ -543,15 +543,30 @@
   const frameLayoutCanvas = $("frameLayoutPreview");
   const frameLayoutContext = frameLayoutCanvas.getContext("2d");
   const frameLayoutName = $("frameLayoutName");
-  const frameLayoutWidth = $("frameLayoutWidth");
-  const frameLayoutHeight = $("frameLayoutHeight");
+  const frameLayoutPreset = $("frameLayoutPreset");
+  const frameLayoutOrientation = $("frameLayoutOrientation");
+  const frameLayoutDimensions = $("frameLayoutDimensions");
+  const frameLayoutSizePresets = {
+    single: { width: 680, height: 548 },
+    "two-strip": { width: 680, height: 1134 },
+    "three-strip": { width: 680, height: 1608 },
+    "three-tall-strip": { width: 680, height: 2358 },
+    "four-strip": { width: 680, height: 2082 },
+    "four-grid": { width: 1064, height: 1514 },
+    "six-grid": { width: 1064, height: 1338 }
+  };
   let frameLayoutSlots = [];
   let selectedFrameSlot = -1;
   let framePointerDrag = null;
 
   function getFrameDimensions() {
-    const width = Number(frameLayoutWidth.value);
-    const height = Number(frameLayoutHeight.value);
+    const preset = frameLayoutSizePresets[frameLayoutPreset.value];
+    if (!preset || !["portrait", "landscape"].includes(frameLayoutOrientation.value)) return null;
+    let { width, height } = preset;
+    const isPortrait = frameLayoutOrientation.value === "portrait";
+    if ((isPortrait && width > height) || (!isPortrait && width < height)) {
+      [width, height] = [height, width];
+    }
     return Number.isInteger(width) && Number.isInteger(height) &&
       width >= 100 && height >= 100 && width <= 4000 && height <= 4000 &&
       width * height <= 12_000_000 ? { width, height } : null;
@@ -602,6 +617,7 @@
       updateFrameLayoutControls();
       return;
     }
+    frameLayoutDimensions.textContent = `Ukuran kanvas: ${dimensions.width} × ${dimensions.height} px`;
     frameLayoutCanvas.width = dimensions.width;
     frameLayoutCanvas.height = dimensions.height;
     setStatus($("frameLayoutStatus"), "");
@@ -718,8 +734,8 @@
     drawFrameEditor();
   });
   frameLayoutName.addEventListener("input", updateFrameLayoutControls);
-  frameLayoutWidth.addEventListener("input", resizeFrameEditor);
-  frameLayoutHeight.addEventListener("input", resizeFrameEditor);
+  frameLayoutPreset.addEventListener("change", resizeFrameEditor);
+  frameLayoutOrientation.addEventListener("change", resizeFrameEditor);
 
   frameLayoutForm.addEventListener("submit", async event => {
     event.preventDefault();
