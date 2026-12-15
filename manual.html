@@ -277,7 +277,18 @@ main .hang{z-index:0}
 .new-badge{position:absolute;top:6px;right:6px;z-index:2;padding:3px 8px;border-radius:999px;background:#a32150;color:#fff;font:800 .68rem var(--font);letter-spacing:.04em;line-height:1.2}
 #layouts .frame{position:relative}
 #frames button.custom-frame-choice{position:relative;border-style:solid;background-position:center;background-size:cover}
-#frames button.custom-frame-choice .new-badge{top:3px;right:1px;padding:2px 4px;font-size:.52rem;letter-spacing:0}
+#frames button.custom-frame-choice .new-badge{
+  top:2px;
+  right:2px;
+  display:block;
+  min-width:max-content;
+  padding:2px 4px;
+  font-size:.52rem;
+  line-height:1;
+  letter-spacing:0;
+  pointer-events:none;
+  transform:translateZ(0);
+}
 #stickers button.custom-sticker{position:relative}
 #stickers button.custom-sticker .new-badge{top:-7px;right:-7px;padding:3px 6px;font-size:.58rem}
 </style>
