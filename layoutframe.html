@@ -56,177 +56,219 @@
       <p id="loginStatus" class="admin-status" role="status" aria-live="polite"></p>
     </section>
 
-    <section id="editorView" class="dashboard" aria-label="Dashboard layout" hidden>
+    <section id="editorView" class="dashboard" aria-label="Dashboard admin" hidden>
       <nav class="side" role="tablist" aria-label="Menu admin">
-        <button type="button" role="tab" data-tab="upload" aria-selected="true">Upload layout</button>
-        <button type="button" role="tab" data-tab="list" aria-selected="false">Daftar layout <b id="layoutTotal">0</b></button>
-        <button type="button" role="tab" data-tab="editable-layout" aria-selected="false">Tambah layout</button>
-        <button type="button" role="tab" data-tab="frames" aria-selected="false">Tambah frame</button>
-        <button type="button" role="tab" data-tab="stickers" aria-selected="false">Tambah sticker</button>
-        <button type="button" role="tab" data-tab="category" aria-selected="false">Kategori</button>
+        <button type="button" role="tab" data-primary-tab="layouts" aria-selected="true">Layout</button>
+        <button type="button" role="tab" data-primary-tab="frames" aria-selected="false">Frame</button>
+        <button type="button" role="tab" data-primary-tab="stickers" aria-selected="false">Sticker</button>
         <button id="logoutButton" class="logout" type="button">Keluar</button>
       </nav>
 
       <div class="content">
-        <form id="layoutForm" data-panel="upload">
-          <h1>Upload layout</h1>
-          <p class="panel-intro">Unggah desain PNG, tandai area fotonya, lalu pilih kategori. Untuk hasil terbaik, biarkan bagian foto transparan.</p>
-          <div class="upload-grid">
+        <section class="workspace" data-workspace-panel="layouts" data-default-subtab="layout-upload">
+          <nav class="subnav" role="tablist" aria-label="Menu layout">
+            <button type="button" role="tab" data-subtab="layout-list" aria-selected="false">Daftar layout <b id="layoutTotal">0</b></button>
+            <button type="button" role="tab" data-subtab="layout-categories" aria-selected="false">Kategori layout</button>
+            <button type="button" role="tab" data-subtab="layout-upload" aria-selected="true">Upload layout</button>
+            <button type="button" role="tab" data-subtab="layout-add" aria-selected="false">Tambah layout</button>
+          </nav>
+
+          <form id="layoutForm" data-subpanel="layout-upload">
+            <h1>Upload layout</h1>
+            <p class="panel-intro">Unggah desain PNG, tandai area fotonya, lalu pilih kategori. Untuk hasil terbaik, biarkan bagian foto transparan.</p>
+            <div class="upload-grid">
+              <div class="card">
+                <h2>1. Pilih desain</h2>
+                <label class="drop">
+                  <strong id="fileName">Klik atau tarik PNG ke sini</strong>
+                  <small>Area foto sebaiknya transparan</small>
+                  <input id="layoutPng" name="png" type="file" accept="image/png,.png" required>
+                </label>
+                <h2>2. Tandai area foto</h2>
+                <p class="muted">Geser di area kosong untuk membuat area (maks. 8). Pilih area untuk memindah, mengubah ukuran, atau menduplikatnya.</p>
+                <div class="preview">
+                  <canvas id="layoutPreview" aria-label="Pratinjau PNG dan area foto" hidden></canvas>
+                  <p id="previewPlaceholder">Pratinjau muncul setelah PNG dipilih.</p>
+                </div>
+                <div class="row">
+                  <span id="slotCount" aria-live="polite">Belum ada area foto</span>
+                  <button id="undoSlot" class="btn" type="button" disabled>Urungkan</button>
+                  <button id="duplicateSlot" class="btn" type="button" aria-label="Duplikat area foto" disabled>Duplikat</button>
+                  <button id="removeSlot" class="btn danger" type="button" disabled>Hapus area</button>
+                </div>
+                <div class="slot-shape-control">
+                  <label for="slotShape">Bentuk area terpilih</label>
+                  <select id="slotShape" disabled>
+                    <option value="rectangle">Kotak</option>
+                    <option value="oval">Oval</option>
+                    <option value="star">Bintang</option>
+                    <option value="heart">Love</option>
+                  </select>
+                </div>
+              </div>
+              <div class="card details">
+                <h2>3. Isi detail</h2>
+                <label for="layoutName">Nama layout</label>
+                <input id="layoutName" name="name" type="text" maxlength="60" required>
+                <label for="layoutCategory">Kategori</label>
+                <select id="layoutCategory" name="category" required>
+                  <option>Single</option><option>Strip</option><option>Grid</option>
+                </select>
+                <button id="saveLayout" class="btn primary" type="submit" disabled>Publish layout</button>
+                <p id="saveStatus" class="admin-status" role="status" aria-live="polite"></p>
+              </div>
+            </div>
+          </form>
+
+          <section data-subpanel="layout-list" hidden>
+            <h1>Daftar layout</h1>
+            <p class="panel-intro">Cari, tinjau, atau hapus layout PNG dan layout buatan.</p>
+            <div class="row">
+              <input id="searchLayout" type="search" placeholder="Cari nama atau kategori" aria-label="Cari layout">
+              <button id="refreshLayouts" class="btn" type="button">Muat ulang</button>
+            </div>
+            <p id="savedStatus" class="admin-status" role="status" aria-live="polite"></p>
+            <div id="savedLayouts" class="saved-layouts"></div>
+          </section>
+
+          <section data-subpanel="layout-categories" hidden>
+            <h1>Kategori layout</h1>
+            <p class="panel-intro">Kelola kategori yang tersedia saat mengunggah layout.</p>
             <div class="card">
-              <h2>1. Pilih desain</h2>
-              <label class="drop">
-                <strong id="fileName">Klik atau tarik PNG ke sini</strong>
-                <small>Area foto sebaiknya transparan</small>
-                <input id="layoutPng" name="png" type="file" accept="image/png,.png" required>
-              </label>
-              <h2>2. Tandai area foto</h2>
-              <p class="muted">Geser di area kosong untuk membuat area (maks. 8). Pilih area untuk memindah, mengubah ukuran, atau menduplikatnya.</p>
-              <div class="preview">
-                <canvas id="layoutPreview" aria-label="Pratinjau PNG dan area foto" hidden></canvas>
-                <p id="previewPlaceholder">Pratinjau muncul setelah PNG dipilih.</p>
+              <form id="categoryForm" class="row">
+                <input id="categoryName" maxlength="30" placeholder="Contoh: Wedding" aria-label="Nama kategori baru" required>
+                <button class="btn primary" type="submit">Tambah kategori</button>
+              </form>
+              <p id="categoryStatus" class="admin-status" role="status"></p>
+              <ul id="categoryList"></ul>
+              <p class="muted">Kategori tambahan tersimpan di browser ini.</p>
+            </div>
+          </section>
+
+          <section data-subpanel="layout-add" hidden>
+            <h1>Tambah layout</h1>
+            <p class="panel-intro">Atur ukuran kanvas dan posisi area foto. Layout ini bisa dipadukan dengan motif frame di Manual Mode.</p>
+            <form id="frameLayoutForm" class="card asset-form frame-layout-form">
+              <label for="frameLayoutName">Nama layout</label>
+              <input id="frameLayoutName" name="name" type="text" maxlength="60" required>
+              <label for="frameLayoutCategory">Kategori</label>
+              <select id="frameLayoutCategory" name="category" required>
+                <option>Single</option><option>Strip</option><option>Grid</option>
+              </select>
+              <div class="frame-size-fields">
+                <label for="frameLayoutWidth">Lebar (px)
+                  <input id="frameLayoutWidth" name="width" type="number" min="100" max="4000" step="50" value="800" required>
+                </label>
+                <label for="frameLayoutHeight">Tinggi (px)
+                  <input id="frameLayoutHeight" name="height" type="number" min="100" max="4000" step="50" value="1200" required>
+                </label>
+              </div>
+              <h2>Area foto</h2>
+              <p class="muted">Geser untuk membuat area foto. Pilih area untuk memindah, mengubah ukuran, atau menduplikatnya (maks. 8).</p>
+              <div class="preview frame-layout-preview">
+                <canvas id="frameLayoutPreview" aria-label="Pratinjau ukuran layout dan area foto"></canvas>
               </div>
               <div class="row">
-                <span id="slotCount" aria-live="polite">Belum ada area foto</span>
-                <button id="undoSlot" class="btn" type="button" disabled>Urungkan</button>
-                <button id="duplicateSlot" class="btn" type="button" aria-label="Duplikat area foto" disabled>Duplikat</button>
-                <button id="removeSlot" class="btn danger" type="button" disabled>Hapus area</button>
+                <span id="frameLayoutSlotCount" aria-live="polite">Belum ada area foto</span>
+                <button id="undoFrameSlot" class="btn" type="button" disabled>Urungkan</button>
+                <button id="duplicateFrameSlot" class="btn" type="button" aria-label="Duplikat area foto" disabled>Duplikat</button>
+                <button id="removeFrameSlot" class="btn danger" type="button" disabled>Hapus area</button>
               </div>
               <div class="slot-shape-control">
-                <label for="slotShape">Bentuk area terpilih</label>
-                <select id="slotShape" disabled>
+                <label for="frameSlotShape">Bentuk area terpilih</label>
+                <select id="frameSlotShape" disabled>
                   <option value="rectangle">Kotak</option>
                   <option value="oval">Oval</option>
                   <option value="star">Bintang</option>
                   <option value="heart">Love</option>
                 </select>
               </div>
-            </div>
-            <div class="card details">
-              <h2>3. Isi detail</h2>
-              <label for="layoutName">Nama layout</label>
-              <input id="layoutName" name="name" type="text" maxlength="60" required>
-              <label for="layoutCategory">Kategori</label>
-              <select id="layoutCategory" name="category" required>
-                <option>Single</option><option>Strip</option><option>Grid</option>
-              </select>
-              <button id="saveLayout" class="btn primary" type="submit" disabled>Publish layout</button>
-              <p id="saveStatus" class="admin-status" role="status" aria-live="polite"></p>
-            </div>
-          </div>
-        </form>
-
-        <section data-panel="list" hidden>
-          <h1>Daftar layout</h1>
-          <p class="panel-intro">Cari, tinjau, atau hapus layout PNG dan layout buatan.</p>
-          <div class="row">
-            <input id="searchLayout" type="search" placeholder="Cari nama atau kategori" aria-label="Cari layout">
-            <button id="refreshLayouts" class="btn" type="button">Muat ulang</button>
-          </div>
-          <p id="savedStatus" class="admin-status" role="status" aria-live="polite"></p>
-          <div id="savedLayouts" class="saved-layouts"></div>
+              <button id="saveFrameLayout" class="btn primary" type="submit" disabled>Simpan layout</button>
+              <p id="frameLayoutStatus" class="admin-status" role="status" aria-live="polite"></p>
+            </form>
+          </section>
         </section>
 
-        <section data-panel="editable-layout" hidden>
-          <h1>Tambah layout</h1>
-          <p class="panel-intro">Atur ukuran kanvas dan posisi area foto. Layout ini bisa dipadukan dengan motif frame di Manual Mode.</p>
-          <form id="frameLayoutForm" class="card asset-form frame-layout-form">
-            <label for="frameLayoutName">Nama layout</label>
-            <input id="frameLayoutName" name="name" type="text" maxlength="60" required>
-            <label for="frameLayoutCategory">Kategori</label>
-            <select id="frameLayoutCategory" name="category" required>
-              <option>Single</option><option>Strip</option><option>Grid</option>
-            </select>
-            <div class="frame-size-fields">
-              <label for="frameLayoutWidth">Lebar (px)
-                <input id="frameLayoutWidth" name="width" type="number" min="100" max="4000" step="50" value="800" required>
-              </label>
-              <label for="frameLayoutHeight">Tinggi (px)
-                <input id="frameLayoutHeight" name="height" type="number" min="100" max="4000" step="50" value="1200" required>
-              </label>
-            </div>
-            <h2>Area foto</h2>
-            <p class="muted">Geser untuk membuat area foto. Pilih area untuk memindah, mengubah ukuran, atau menduplikatnya (maks. 8).</p>
-            <div class="preview frame-layout-preview">
-              <canvas id="frameLayoutPreview" aria-label="Pratinjau ukuran layout dan area foto"></canvas>
-            </div>
-            <div class="row">
-              <span id="frameLayoutSlotCount" aria-live="polite">Belum ada area foto</span>
-              <button id="undoFrameSlot" class="btn" type="button" disabled>Urungkan</button>
-              <button id="duplicateFrameSlot" class="btn" type="button" aria-label="Duplikat area foto" disabled>Duplikat</button>
-              <button id="removeFrameSlot" class="btn danger" type="button" disabled>Hapus area</button>
-            </div>
-            <div class="slot-shape-control">
-              <label for="frameSlotShape">Bentuk area terpilih</label>
-              <select id="frameSlotShape" disabled>
-                <option value="rectangle">Kotak</option>
-                <option value="oval">Oval</option>
-                <option value="star">Bintang</option>
-                <option value="heart">Love</option>
-              </select>
-            </div>
-            <button id="saveFrameLayout" class="btn primary" type="submit" disabled>Simpan layout</button>
-            <p id="frameLayoutStatus" class="admin-status" role="status" aria-live="polite"></p>
-          </form>
-        </section>
-
-        <section data-panel="frames" hidden>
-          <h1>Tambah frame</h1>
-          <p class="panel-intro">Unggah motif PNG untuk dipilih sebagai frame saat Customize.</p>
-          <div class="upload-grid">
+        <section class="workspace" data-workspace-panel="frames" data-default-subtab="frame-list" hidden>
+          <nav class="subnav" role="tablist" aria-label="Menu frame">
+            <button type="button" role="tab" data-subtab="frame-list" aria-selected="true">Daftar frame <b id="frameTotal">0</b></button>
+            <button type="button" role="tab" data-subtab="frame-upload" aria-selected="false">Upload frame</button>
+          </nav>
+          <section data-subpanel="frame-list">
+            <h1>Daftar frame</h1>
+            <p class="panel-intro">Tinjau dan hapus motif frame yang sudah diunggah.</p>
+            <p id="frameListStatus" class="admin-status" role="status" aria-live="polite"></p>
+            <div id="frameAssets" class="saved-layouts"></div>
+          </section>
+          <section data-subpanel="frame-upload" hidden>
+            <h1>Upload frame</h1>
+            <p class="panel-intro">Pilih PNG atau JPG; pratinjaunya muncul sebelum frame disimpan.</p>
             <form id="frameAssetForm" class="card asset-form">
-              <h2>Upload motif frame PNG</h2>
+              <h2>Motif frame</h2>
               <label for="frameAssetName">Nama frame</label>
               <input id="frameAssetName" name="name" type="text" maxlength="60" required>
               <label class="drop">
-                <strong id="frameFileName">Klik atau tarik PNG ke sini</strong>
-                <small>PNG maksimal 4 MB</small>
-                <input id="frameAssetFile" name="png" type="file" accept="image/png,.png" required>
+                <strong id="frameFileName">Klik atau tarik PNG/JPG ke sini</strong>
+                <small>PNG atau JPG · maksimal 4 MB</small>
+                <input id="frameAssetFile" name="image" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" required>
               </label>
+              <div class="asset-preview">
+                <p id="framePreviewPlaceholder">Pratinjau frame muncul setelah file dipilih.</p>
+                <img id="frameAssetPreview" alt="Pratinjau frame yang akan diunggah" hidden>
+              </div>
               <button class="btn primary" type="submit">Tambah frame</button>
               <p id="frameAssetStatus" class="admin-status" role="status" aria-live="polite"></p>
             </form>
-            <section class="card">
-              <h2>Motif frame tambahan</h2>
-              <div id="frameAssets" class="saved-layouts"></div>
-            </section>
-          </div>
+          </section>
         </section>
 
-        <section data-panel="stickers" hidden>
-          <h1>Tambah sticker</h1>
-          <p class="panel-intro">Unggah sticker PNG transparan agar mudah ditempelkan pada hasil foto.</p>
-          <div class="upload-grid">
+        <section class="workspace" data-workspace-panel="stickers" data-default-subtab="sticker-list" hidden>
+          <nav class="subnav" role="tablist" aria-label="Menu sticker">
+            <button type="button" role="tab" data-subtab="sticker-list" aria-selected="true">Daftar sticker <b id="stickerTotal">0</b></button>
+            <button type="button" role="tab" data-subtab="sticker-categories" aria-selected="false">Kategori sticker</button>
+            <button type="button" role="tab" data-subtab="sticker-upload" aria-selected="false">Upload sticker</button>
+          </nav>
+          <section data-subpanel="sticker-list">
+            <h1>Daftar sticker</h1>
+            <p class="panel-intro">Tinjau dan hapus sticker yang sudah diunggah.</p>
+            <p id="stickerListStatus" class="admin-status" role="status" aria-live="polite"></p>
+            <div id="stickerAssets" class="saved-layouts"></div>
+          </section>
+          <section data-subpanel="sticker-categories" hidden>
+            <h1>Kategori sticker</h1>
+            <p class="panel-intro">Kelola kategori yang bisa dipilih saat mengunggah sticker.</p>
+            <div class="card">
+              <form id="stickerCategoryForm" class="row">
+                <input id="stickerCategoryName" maxlength="30" placeholder="Contoh: Wedding" aria-label="Nama kategori sticker baru" required>
+                <button class="btn primary" type="submit">Tambah kategori</button>
+              </form>
+              <p id="stickerCategoryStatus" class="admin-status" role="status" aria-live="polite"></p>
+              <ul id="stickerCategoryList"></ul>
+              <p class="muted">Kategori tambahan tersimpan di browser ini dan dapat dipakai untuk sticker yang diunggah.</p>
+            </div>
+          </section>
+          <section data-subpanel="sticker-upload" hidden>
+            <h1>Upload sticker</h1>
+            <p class="panel-intro">Unggah PNG transparan dan lihat pratinjaunya sebelum disimpan.</p>
             <form id="stickerAssetForm" class="card asset-form">
-              <h2>Upload sticker PNG</h2>
+              <h2>Sticker PNG</h2>
               <label for="stickerAssetName">Nama sticker</label>
               <input id="stickerAssetName" name="name" type="text" maxlength="60" required>
+              <label for="stickerAssetCategory">Kategori</label>
+              <select id="stickerAssetCategory" name="category" required></select>
               <label class="drop">
                 <strong id="stickerFileName">Klik atau tarik PNG ke sini</strong>
                 <small>PNG transparan disarankan · maksimal 4 MB</small>
                 <input id="stickerAssetFile" name="png" type="file" accept="image/png,.png" required>
               </label>
+              <div class="asset-preview">
+                <p id="stickerPreviewPlaceholder">Pratinjau sticker muncul setelah file dipilih.</p>
+                <img id="stickerAssetPreview" alt="Pratinjau sticker yang akan diunggah" hidden>
+              </div>
               <button class="btn primary" type="submit">Tambah sticker</button>
               <p id="stickerAssetStatus" class="admin-status" role="status" aria-live="polite"></p>
             </form>
-            <section class="card">
-              <h2>Sticker tambahan</h2>
-              <div id="stickerAssets" class="saved-layouts"></div>
-            </section>
-          </div>
-        </section>
-
-        <section data-panel="category" hidden>
-          <h1>Kategori</h1>
-          <p class="panel-intro">Kategori membantu pengunjung menemukan layout di Manual Mode.</p>
-          <div class="card">
-            <form id="categoryForm" class="row">
-              <input id="categoryName" maxlength="30" placeholder="Contoh: Wedding" aria-label="Nama kategori baru" required>
-              <button class="btn primary" type="submit">Tambah kategori</button>
-            </form>
-            <p id="categoryStatus" class="admin-status" role="status"></p>
-            <ul id="categoryList"></ul>
-            <p class="muted">Kategori tambahan saat ini hanya tersimpan di browser ini.</p>
-          </div>
+          </section>
         </section>
       </div>
     </section>

@@ -85,6 +85,35 @@
     });
   }
 
+  function isValidAssetFile(file, type) {
+    if (!file || file.size > maxPngBytes) return false;
+    const extension = file.name.toLowerCase();
+    if (type === "frame") {
+      return (file.type === "image/png" && extension.endsWith(".png")) ||
+        (file.type === "image/jpeg" && /\.(jpe?g)$/.test(extension));
+    }
+    return file.type === "image/png" && extension.endsWith(".png");
+  }
+
+  function readAssetBase64(file, type) {
+    if (!isValidAssetFile(file, type)) {
+      const formats = type === "frame" ? "PNG atau JPG" : "PNG";
+      return Promise.reject(new Error(`Pilih file ${formats} maksimal 4 MB.`));
+    }
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("File gambar tidak dapat dibaca."));
+      reader.onload = () => {
+        if (typeof reader.result !== "string") {
+          reject(new Error("Isi file gambar tidak valid."));
+          return;
+        }
+        resolve(reader.result.slice(reader.result.indexOf(",") + 1));
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   function createBadge() {
     const badge = document.createElement("span");
     badge.className = "new-badge";
@@ -102,7 +131,8 @@
     const title = document.createElement("h3");
     title.textContent = asset.name;
     const details = document.createElement("p");
-    details.textContent = `PNG · ${asset.width} × ${asset.height}`;
+    const format = asset.contentType === "image/jpeg" ? "JPG" : "PNG";
+    details.textContent = `${asset.category ? `${asset.category} · ` : ""}${format} · ${asset.width} × ${asset.height}`;
     if (asset.isNew) card.appendChild(createBadge());
     const remove = document.createElement("button");
     remove.type = "button";
@@ -126,10 +156,14 @@
 
   async function refreshAssets(type) {
     const container = $(type === "frame" ? "frameAssets" : "stickerAssets");
+    const status = $(type === "frame" ? "frameListStatus" : "stickerListStatus");
+    const total = $(type === "frame" ? "frameTotal" : "stickerTotal");
     try {
       const data = await request(null, "GET");
       const assets = data.assets?.[type === "frame" ? "frames" : "stickers"];
       if (!Array.isArray(assets)) throw new Error("Daftar aset dari server tidak valid.");
+      total.textContent = assets.length;
+      setStatus(status, "");
       container.replaceChildren();
       if (!assets.length) {
         const empty = document.createElement("p");
@@ -140,9 +174,7 @@
       assets.forEach(asset => container.appendChild(createAssetCard(asset, type)));
     } catch (error) {
       container.replaceChildren();
-      const message = document.createElement("p");
-      message.textContent = error.message;
-      container.appendChild(message);
+      setStatus(status, error.message, true);
     }
   }
 
@@ -731,13 +763,44 @@
     const name = $(`${prefix}AssetName`);
     const fileName = $(`${prefix}FileName`);
     const status = $(`${prefix}AssetStatus`);
+    const preview = $(`${prefix}AssetPreview`);
+    const previewPlaceholder = $(`${prefix}PreviewPlaceholder`);
+    const defaultFileName = type === "frame" ? "Klik atau tarik PNG/JPG ke sini" : "Klik atau tarik PNG ke sini";
+    let previewUrl = null;
+
+    function showPreview(file) {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      previewUrl = null;
+      if (!file || !isValidAssetFile(file, type)) {
+        preview.removeAttribute("src");
+        preview.hidden = true;
+        previewPlaceholder.hidden = false;
+        return;
+      }
+      previewUrl = URL.createObjectURL(file);
+      preview.src = previewUrl;
+      preview.hidden = false;
+      previewPlaceholder.hidden = true;
+    }
+
     input.addEventListener("change", () => {
       const file = input.files[0];
-      fileName.textContent = file?.name || "Klik atau tarik PNG ke sini";
+      fileName.textContent = file?.name || defaultFileName;
+      showPreview(file);
       if (file && (!name.value.trim() || name.value === name.dataset.autoName)) {
-        name.value = file.name.replace(/\.png$/i, "").slice(0, 60);
+        name.value = file.name.replace(/\.(?:png|jpe?g)$/i, "").slice(0, 60);
         name.dataset.autoName = name.value;
       }
+      if (file && !isValidAssetFile(file, type)) {
+        setStatus(status, type === "frame"
+          ? "Frame harus PNG/JPG dan maksimal 4 MB."
+          : "Sticker harus PNG dan maksimal 4 MB.", true);
+      } else {
+        setStatus(status, "");
+      }
+    });
+    preview.addEventListener("error", () => {
+      setStatus(status, "Pratinjau gambar tidak dapat ditampilkan.", true);
     });
     name.addEventListener("input", () => {
       if (name.value !== name.dataset.autoName) delete name.dataset.autoName;
@@ -747,18 +810,21 @@
       const file = input.files[0];
       const submit = form.querySelector('[type="submit"]');
       submit.disabled = true;
-      setStatus(status, "Mengunggah PNG...");
+      setStatus(status, type === "frame" ? "Mengunggah frame..." : "Mengunggah sticker...");
       try {
-        const pngBase64 = await readPngBase64(file);
+        const imageBase64 = await readAssetBase64(file, type);
         const result = await request({
           action: "createAsset",
           type,
           name: name.value,
-          pngBase64
+          imageBase64,
+          contentType: file.type,
+          ...(type === "sticker" ? { category: $(`${prefix}AssetCategory`).value } : {})
         });
         form.reset();
         delete name.dataset.autoName;
-        fileName.textContent = "Klik atau tarik PNG ke sini";
+        fileName.textContent = defaultFileName;
+        showPreview(null);
         setStatus(status, `${type === "frame" ? "Frame" : "Sticker"} "${result.asset.name}" berhasil ditambahkan.`);
         await refreshAssets(type);
       } catch (error) {

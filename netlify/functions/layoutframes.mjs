@@ -13,7 +13,6 @@ const NEW_ITEM_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_BODY_CHARS = 5_800_000;
 const MAX_IMAGE_PIXELS = 12_000_000;
-const CATEGORIES = new Set(["Single", "Strip", "Grid"]);
 const PHOTO_AREA_SHAPES = new Set(["rectangle", "oval", "star", "heart"]);
 
 const json = (body, status = 200, headers = {}) =>
@@ -67,6 +66,13 @@ function secretMatches(provided, expected) {
     return timingSafeEqual(providedHash, expectedHash);
 }
 
+function normalizeCategory(category) {
+    if (typeof category !== "string" || !category.trim() || category.trim().length > 30) {
+        throw new Error("Kategori wajib diisi (maksimal 30 karakter).");
+    }
+    return category.trim();
+}
+
 function decodePng(encoded) {
     if (typeof encoded !== "string" || encoded.length > Math.ceil(MAX_IMAGE_BYTES / 3) * 4 ||
         encoded.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) {
@@ -86,13 +92,74 @@ function decodePng(encoded) {
     return { png, width, height };
 }
 
+function decodeJpeg(encoded) {
+    if (typeof encoded !== "string" || encoded.length > Math.ceil(MAX_IMAGE_BYTES / 3) * 4 ||
+        encoded.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) {
+        throw new Error("File JPG tidak valid.");
+    }
+    const image = Buffer.from(encoded, "base64");
+    if (image.length < 4 || image.length > MAX_IMAGE_BYTES ||
+        image[0] !== 0xff || image[1] !== 0xd8) {
+        throw new Error("File yang diunggah bukan JPG yang valid.");
+    }
+
+    const frameMarkers = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
+    let offset = 2;
+    while (offset < image.length) {
+        while (offset < image.length && image[offset] !== 0xff) offset++;
+        while (offset < image.length && image[offset] === 0xff) offset++;
+        if (offset >= image.length) break;
+        const marker = image[offset++];
+        if (marker === 0xda || marker === 0xd9) break;
+        if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) continue;
+        if (offset + 2 > image.length) break;
+        const segmentLength = image.readUInt16BE(offset);
+        if (segmentLength < 2 || offset + segmentLength > image.length) {
+            throw new Error("Data JPG tidak valid.");
+        }
+        if (frameMarkers.has(marker)) {
+            if (segmentLength < 7) throw new Error("Dimensi JPG tidak valid.");
+            const height = image.readUInt16BE(offset + 3);
+            const width = image.readUInt16BE(offset + 5);
+            if (!width || !height || width * height > MAX_IMAGE_PIXELS) {
+                throw new Error("Dimensi JPG terlalu besar. Maksimal 12 megapiksel.");
+            }
+            return { image, width, height };
+        }
+        offset += segmentLength;
+    }
+    throw new Error("Dimensi JPG tidak dapat dibaca.");
+}
+
 function normalizeAsset(body) {
     const type = body.type;
     if (type !== "frame" && type !== "sticker") throw new Error("Jenis aset tidak valid.");
     const name = typeof body.name === "string" ? body.name.trim() : "";
     if (!name || name.length > 60) throw new Error("Nama aset wajib diisi (maksimal 60 karakter).");
-    const { png, width, height } = decodePng(body.pngBase64);
-    return { type, name, png, width, height };
+    const contentType = body.contentType || "image/png";
+    const category = body.category === undefined ? "Custom" : body.category;
+    if (type === "sticker" && (typeof category !== "string" || !category.trim() || category.length > 30)) {
+        throw new Error("Kategori sticker wajib diisi (maksimal 30 karakter).");
+    }
+    if (type === "sticker" && contentType !== "image/png") {
+        throw new Error("Sticker harus menggunakan PNG.");
+    }
+    const encoded = body.imageBase64 || body.pngBase64;
+    const decoded = contentType === "image/png"
+        ? decodePng(encoded)
+        : type === "frame" && contentType === "image/jpeg"
+          ? decodeJpeg(encoded)
+          : null;
+    if (!decoded) throw new Error("Frame harus menggunakan PNG atau JPG.");
+    return {
+        type,
+        name,
+        image: decoded.png || decoded.image,
+        width: decoded.width,
+        height: decoded.height,
+        contentType,
+        ...(type === "sticker" ? { category: category.trim() } : {})
+    };
 }
 
 function normalizeFrameLayout(body) {
@@ -100,7 +167,7 @@ function normalizeFrameLayout(body) {
     const width = body.width;
     const height = body.height;
     if (!name || name.length > 60) throw new Error("Nama layout wajib diisi (maksimal 60 karakter).");
-    if (!CATEGORIES.has(body.category)) throw new Error("Kategori layout tidak valid.");
+    const category = normalizeCategory(body.category);
     if (!Number.isInteger(width) || !Number.isInteger(height) ||
         width < 100 || height < 100 || width > 4000 || height > 4000 ||
         width * height > MAX_IMAGE_PIXELS) {
@@ -121,7 +188,7 @@ function normalizeFrameLayout(body) {
         if (!PHOTO_AREA_SHAPES.has(shape)) throw new Error("Bentuk area foto tidak valid.");
         return { x, y, width: slotWidth, height: slotHeight, shape };
     });
-    return { name, category: body.category, width, height, slots };
+    return { name, category, width, height, slots };
 }
 
 async function readJson(request) {
@@ -132,7 +199,7 @@ async function readJson(request) {
 
     const raw = await request.text();
     if (raw.length > MAX_BODY_CHARS) {
-        return { error: json({ error: "Request terlalu besar. Maksimal ukuran PNG adalah 4 MB." }, 413) };
+        return { error: json({ error: "Request terlalu besar. Maksimal ukuran file adalah 4 MB." }, 413) };
     }
     try {
         return { body: JSON.parse(raw) };
@@ -144,7 +211,7 @@ async function readJson(request) {
 function normalizeLayout(body) {
     const name = typeof body.name === "string" ? body.name.trim() : "";
     if (!name || name.length > 60) throw new Error("Nama layout wajib diisi (maksimal 60 karakter).");
-    if (!CATEGORIES.has(body.category)) throw new Error("Kategori layout tidak valid.");
+    const category = normalizeCategory(body.category);
     if (!Array.isArray(body.slots) || body.slots.length < 1 || body.slots.length > 8) {
         throw new Error("Layout harus memiliki 1 sampai 8 area foto.");
     }
@@ -163,7 +230,7 @@ function normalizeLayout(body) {
     });
 
     const { png, width, height } = decodePng(body.pngBase64);
-    return { name, category: body.category, slots, png, width, height };
+    return { name, category, slots, png, width, height };
 }
 
 function publicLayout(layout) {
@@ -186,6 +253,8 @@ function publicAsset(asset) {
         id: asset.id,
         type: asset.type,
         name: asset.name,
+        ...(asset.category ? { category: asset.category } : {}),
+        contentType: asset.contentType || "image/png",
         width: asset.width,
         height: asset.height,
         createdAt: asset.createdAt,
@@ -195,8 +264,8 @@ function publicAsset(asset) {
 }
 
 function publicFrameLayout(frameLayout) {
-    const category = CATEGORIES.has(frameLayout.category)
-        ? frameLayout.category
+    const category = typeof frameLayout.category === "string" && frameLayout.category.trim()
+        ? frameLayout.category.trim()
         : frameLayout.slots.length === 1 ? "Single" : frameLayout.slots.length >= 5 ? "Grid" : "Strip";
     return {
         id: frameLayout.id,
@@ -235,11 +304,15 @@ async function getImage(store, id, type) {
     const key = type === "frame" || type === "sticker"
         ? `${ASSET_DATA_PREFIX}${type}:${id}`
         : `${PNG_PREFIX}${id}`;
-    const png = await store.get(key, { type: "arrayBuffer" });
-    if (!png) return new Response("Not found", { status: 404 });
-    return new Response(png, {
+    const [image, metadata] = await Promise.all([
+        store.get(key, { type: "arrayBuffer" }),
+        type ? store.get(`${ASSET_META_PREFIX}${type}:${id}`, { type: "json" }) : null
+    ]);
+    if (!image) return new Response("Not found", { status: 404 });
+    const contentType = metadata?.contentType === "image/jpeg" ? "image/jpeg" : "image/png";
+    return new Response(image, {
         headers: {
-            "Content-Type": "image/png",
+            "Content-Type": contentType,
             "Cache-Control": "public, max-age=3600",
             "X-Content-Type-Options": "nosniff"
         }
@@ -304,16 +377,18 @@ async function saveAsset(store, body) {
         id,
         type: asset.type,
         name: asset.name,
+        ...(asset.category ? { category: asset.category } : {}),
+        contentType: asset.contentType,
         width: asset.width,
         height: asset.height,
         createdAt
     };
-    const arrayBuffer = asset.png.buffer.slice(
-        asset.png.byteOffset,
-        asset.png.byteOffset + asset.png.byteLength
+    const arrayBuffer = asset.image.buffer.slice(
+        asset.image.byteOffset,
+        asset.image.byteOffset + asset.image.byteLength
     );
     await store.set(`${ASSET_DATA_PREFIX}${asset.type}:${id}`, arrayBuffer, {
-        metadata: { type: "image/png" }
+        metadata: { type: asset.contentType }
     });
     await store.setJSON(`${ASSET_META_PREFIX}${asset.type}:${id}`, metadata);
     return json({ asset: publicAsset(metadata) }, 201);

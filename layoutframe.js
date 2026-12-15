@@ -9,11 +9,45 @@
     passwordToggle.setAttribute('aria-label', showPassword ? 'Sembunyikan password' : 'Tampilkan password');
   });
 
-  const tabs = document.querySelectorAll('[data-tab]');
-  tabs.forEach(tab => tab.addEventListener('click', () => {
-    tabs.forEach(t => t.setAttribute('aria-selected', t === tab));
-    document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== tab.dataset.tab);
+  const primaryTabs = document.querySelectorAll('[data-primary-tab]');
+  const workspaces = document.querySelectorAll('[data-workspace-panel]');
+
+  function selectSubtab(workspaceName, subtabName) {
+    const workspace = [...workspaces].find(panel => panel.dataset.workspacePanel === workspaceName);
+    if (!workspace) return;
+    workspace.querySelectorAll('[data-subtab]').forEach(tab => {
+      tab.setAttribute('aria-selected', String(tab.dataset.subtab === subtabName));
+    });
+    workspace.querySelectorAll('[data-subpanel]').forEach(panel => {
+      panel.hidden = panel.dataset.subpanel !== subtabName;
+    });
+  }
+
+  primaryTabs.forEach(tab => tab.addEventListener('click', () => {
+    primaryTabs.forEach(primary => {
+      primary.setAttribute('aria-selected', String(primary === tab));
+    });
+    workspaces.forEach(panel => {
+      panel.hidden = panel.dataset.workspacePanel !== tab.dataset.primaryTab;
+    });
+    const activeWorkspace = [...workspaces].find(panel =>
+      panel.dataset.workspacePanel === tab.dataset.primaryTab
+    );
+    if (activeWorkspace) {
+      const selectedSubtab = activeWorkspace.querySelector('[data-subtab][aria-selected="true"]');
+      selectSubtab(
+        tab.dataset.primaryTab,
+        selectedSubtab?.dataset.subtab || activeWorkspace.dataset.defaultSubtab
+      );
+    }
   }));
+  workspaces.forEach(workspace => {
+    const selected = workspace.querySelector('[data-subtab][aria-selected="true"]');
+    selectSubtab(workspace.dataset.workspacePanel, selected?.dataset.subtab || workspace.dataset.defaultSubtab);
+    workspace.querySelectorAll('[data-subtab]').forEach(tab => {
+      tab.addEventListener('click', () => selectSubtab(workspace.dataset.workspacePanel, tab.dataset.subtab));
+    });
+  });
 
   $('layoutPng').addEventListener('change', e => {
     $('fileName').textContent = e.target.files[0]?.name || 'Klik atau tarik PNG ke sini';
@@ -42,9 +76,12 @@
 
   function render() {
     const all = [...base, ...custom];
-    const selected = $('layoutCategory').value;
-    $('layoutCategory').replaceChildren(...all.map(n => new Option(n, n)));
-    if (all.includes(selected)) $('layoutCategory').value = selected;
+    ['layoutCategory', 'frameLayoutCategory'].forEach(id => {
+      const select = $(id);
+      const selected = select.value;
+      select.replaceChildren(...all.map(name => new Option(name, name)));
+      if (all.includes(selected)) select.value = selected;
+    });
     $('categoryList').replaceChildren(...all.map(name => {
       const li = document.createElement('li');
       li.textContent = name;
@@ -81,4 +118,77 @@
     save();
   });
   render();
+
+  const STICKER_KEY = 'wb-sticker-categories';
+  const stickerBase = ['Animals', 'Flowers', 'Stars', 'Love', 'Bows', 'Fish', 'Gems', 'Retro', 'Custom'];
+  let customStickerCategories = [];
+  try {
+    const stored = JSON.parse(localStorage.getItem(STICKER_KEY) || '[]');
+    if (Array.isArray(stored)) customStickerCategories = stored.filter(name =>
+      typeof name === 'string' && name.trim() && name.length <= 30
+    );
+  } catch {
+    $('stickerCategoryStatus').textContent = 'Kategori sticker tersimpan tidak dapat dibaca.';
+  }
+
+  function saveStickerCategories(categories) {
+    try {
+      localStorage.setItem(STICKER_KEY, JSON.stringify(categories));
+      return true;
+    } catch {
+      $('stickerCategoryStatus').textContent = 'Kategori sticker tidak dapat disimpan di browser ini.';
+      return false;
+    }
+  }
+
+  function renderStickerCategories() {
+    const all = [...stickerBase, ...customStickerCategories];
+    const select = $('stickerAssetCategory');
+    const selected = select.value || 'Custom';
+    select.replaceChildren(...all.map(name => new Option(name, name)));
+    select.value = all.includes(selected) ? selected : 'Custom';
+    $('stickerCategoryList').replaceChildren(...all.map(name => {
+      const li = document.createElement('li');
+      li.textContent = name;
+      if (customStickerCategories.includes(name)) {
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'btn danger';
+        remove.textContent = 'Hapus';
+        remove.addEventListener('click', () => {
+          if (remove.textContent === 'Hapus') {
+            remove.textContent = 'Yakin hapus?';
+            return;
+          }
+          const updated = customStickerCategories.filter(category => category !== name);
+          if (!saveStickerCategories(updated)) return;
+          customStickerCategories = updated;
+          $('stickerCategoryStatus').textContent = `Kategori "${name}" dihapus.`;
+          renderStickerCategories();
+        });
+        li.appendChild(remove);
+      }
+      return li;
+    }));
+  }
+
+  $('stickerCategoryForm').addEventListener('submit', event => {
+    event.preventDefault();
+    const name = $('stickerCategoryName').value.trim();
+    if (!name) return;
+    if ([...stickerBase, ...customStickerCategories].some(category =>
+      category.toLowerCase() === name.toLowerCase()
+    )) {
+      $('stickerCategoryStatus').textContent = 'Kategori sticker itu sudah ada.';
+      return;
+    }
+    const updated = [...customStickerCategories, name];
+    if (!saveStickerCategories(updated)) return;
+    customStickerCategories = updated;
+    $('stickerCategoryStatus').textContent = `Kategori "${name}" ditambahkan.`;
+    event.target.reset();
+    renderStickerCategories();
+    $('stickerAssetCategory').value = name;
+  });
+  renderStickerCategories();
 })();

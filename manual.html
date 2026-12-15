@@ -739,14 +739,14 @@ async function loadCustomLayouts() {
     customFrames = Array.isArray(assets.frames) ? assets.frames : [];
     customStickers = Array.isArray(assets.stickers) ? assets.stickers : [];
     renderCustomFrames(customFrames);
-    renderSheet(currentStickerCategory);
+    renderStickerCategories();
 
     const newCards = [];
     const olderCards = [];
     data.layouts.forEach(item => {
       if (!item || !/^[a-f0-9]{24}$/.test(item.id) ||
           typeof item.name !== "string" ||
-          !["Single","Strip","Grid"].includes(item.category) ||
+          typeof item.category !== "string" || !item.category.trim() || item.category.length > 30 ||
           !Number.isInteger(item.width) || !Number.isInteger(item.height) ||
           !Array.isArray(item.slots) || item.slots.length < 1 || item.slots.length > 8) {
         console.error("Custom layout diabaikan karena datanya tidak valid:", item);
@@ -817,7 +817,12 @@ async function loadCustomLayouts() {
 }
 function renderLayoutTabs() {
   $("tabs").replaceChildren();
-  const categories = ["Semua","Single","Strip","Grid"];
+  const layoutCategories = [...new Set(
+    [...$("layouts").children]
+      .map(card => card.dataset.cat)
+      .filter(category => typeof category === "string" && category.trim())
+  )];
+  const categories = ["Semua", ...new Set(["Single", "Strip", "Grid", ...layoutCategories])];
   if (hasNewCustomLayouts) categories.push("New");
   categories.forEach(cat => {
     const tab = button("tabs", cat, () => {
@@ -1294,8 +1299,6 @@ const STICKER_CATEGORIES = {
   Gems: [1,2,11,12,59],
   Retro: [27,37,47,50,52,65]
 };
-const CATS = Object.keys(STICKER_CATEGORIES);
-
 function loadSticker(src) {
   const img = new Image();
   img.onload = () => addSticker({img, size:200});
@@ -1305,8 +1308,9 @@ function loadSticker(src) {
 function renderSheet(cat) {
   currentStickerCategory = cat;
   $("stickers").innerHTML = "";
-  if (cat === "All") {
-    customStickers.forEach(asset => {
+  customStickers
+    .filter(asset => asset && (cat === "All" || (asset.category || "Custom") === cat))
+    .forEach(asset => {
       if (!asset || !/^[a-f0-9]{24}$/.test(asset.id) ||
           asset.type !== "sticker" || typeof asset.name !== "string") {
         console.error("Custom sticker diabaikan karena datanya tidak valid:", asset);
@@ -1328,7 +1332,6 @@ function renderSheet(cat) {
         choice.appendChild(badge);
       }
     });
-  }
   const imageNumbers = cat === "All"
     ? STICKER_FILES.map(file => Number.parseInt(file, 10))
     : STICKER_CATEGORIES[cat] || [];
@@ -1342,11 +1345,22 @@ function renderSheet(cat) {
     b.appendChild(im);
   });
 }
-["All",...CATS].forEach(cat => {
-  const b = button("cats", cat, () => { pick("cats", b); renderSheet(cat); });
-  b.setAttribute("aria-pressed", cat === "All");
-});
-renderSheet("All");
+function renderStickerCategories() {
+  const builtIn = Object.keys(STICKER_CATEGORIES);
+  const custom = customStickers
+    .map(asset => typeof asset?.category === "string" ? asset.category.trim() : "Custom")
+    .filter(category => category && category.length <= 30);
+  const categories = [...new Set([...builtIn, "Custom", ...custom])];
+  const available = ["All", ...categories];
+  if (!available.includes(currentStickerCategory)) currentStickerCategory = "All";
+  $("cats").replaceChildren();
+  available.forEach(cat => {
+    const b = button("cats", cat, () => { pick("cats", b); renderSheet(cat); });
+    b.setAttribute("aria-pressed", cat === currentStickerCategory);
+  });
+  renderSheet(currentStickerCategory);
+}
+renderStickerCategories();
 $("upload").onchange = e => {
   const file = e.target.files[0]; if (!file) return;
   const img = new Image();
