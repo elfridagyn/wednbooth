@@ -4,112 +4,212 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
-  <title>Layout Frame Editor | wednbOOth</title>
+  <title>Admin Layout | wednbOOth</title>
   <link rel="icon" href="/logobg.png" type="image/png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="layoutframe.css">
 </head>
-<body>
-  <header class="nav app-nav">
-    <div class="wrap">
-      <a href="index.html" class="logo" aria-label="wednbOOth">
-        <span aria-hidden="true">wedn<span class="hl">b<span class="eye"><i></i></span><span class="eye"><i></i></span>th</span></span>
+<body class="admin-body">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="index.html" class="site-logo" aria-label="wednbOOth">
+        <span aria-hidden="true">wedn<span class="site-logo-highlight">b<span class="site-logo-eye"><i></i></span><span class="site-logo-eye"><i></i></span>th</span></span>
       </a>
-      <nav class="nav-actions" aria-label="Main navigation">
-        <a class="manual-mode-link" href="app.html" title="Go to Booth Mode">Booth Mode</a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="app.html" class="site-nav-cta">Capture</a>
       </nav>
     </div>
   </header>
 
   <main class="layout-admin">
-    <header class="admin-heading">
-      <p class="eyebrow">ADMIN TOOL</p>
-      <h1>Layout Frame Editor</h1>
-      <p>Upload a PNG design, mark each photo area, and publish it to Manual Mode.</p>
-    </header>
-
-    <section id="loginView" class="admin-card" aria-labelledby="loginTitle">
-      <h2 id="loginTitle">Admin login</h2>
-      <p>Masuk untuk mengelola layout yang tampil di Manual Mode.</p>
+    <section id="loginView" class="card login" aria-labelledby="loginTitle">
+      <a href="index.html" class="site-logo login-logo" aria-label="wednbOOth">
+        <img src="LOGO.png" alt="wednbOOth">
+      </a>
+      <h1 id="loginTitle">Masuk admin</h1>
+      <p class="muted">Kelola layout yang tampil di Manual Mode.</p>
       <form id="loginForm">
-        <label for="adminPassword">Admin password</label>
-        <input id="adminPassword" name="password" type="password" autocomplete="current-password" required>
-        <button class="admin-primary" type="submit">Log in</button>
+        <label for="adminPassword">Password</label>
+        <div class="password-field">
+          <input id="adminPassword" name="password" type="password" autocomplete="current-password" required>
+          <button id="passwordToggle" class="password-toggle" type="button" aria-label="Tampilkan password" aria-controls="adminPassword" aria-pressed="false">
+            <svg class="icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+            <svg class="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m3 3 18 18"></path>
+              <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"></path>
+              <path d="M9.9 5.2A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a14.8 14.8 0 0 1-3.1 3.8"></path>
+              <path d="M6.6 6.6C3.6 8.4 2 12 2 12s3.6 7 10 7c1.2 0 2.3-.2 3.3-.6"></path>
+            </svg>
+          </button>
+        </div>
+        <button class="btn primary" type="submit">Masuk</button>
       </form>
       <p id="loginStatus" class="admin-status" role="status" aria-live="polite"></p>
-      <p class="admin-note">Admin perlu mengatur <code>LAYOUTFRAME_ADMIN_PASSWORD</code> (minimal 16 karakter) di environment variables Netlify sebelum login.</p>
     </section>
 
-    <section id="editorView" class="admin-editor" aria-label="Layout editor" hidden>
-      <div class="editor-heading">
-        <div>
-          <h2>Create a layout</h2>
-          <p>Gunakan PNG dengan area foto transparan agar foto yang diambil terlihat di dalamnya.</p>
-        </div>
-        <button id="logoutButton" class="admin-secondary" type="button">Log out</button>
+    <section id="editorView" class="dashboard" aria-label="Dashboard layout" hidden>
+      <nav class="side" role="tablist" aria-label="Menu admin">
+        <button type="button" role="tab" data-tab="upload" aria-selected="true">Upload layout</button>
+        <button type="button" role="tab" data-tab="list" aria-selected="false">Daftar layout <b id="layoutTotal">0</b></button>
+        <button type="button" role="tab" data-tab="frames" aria-selected="false">Tambah frame</button>
+        <button type="button" role="tab" data-tab="stickers" aria-selected="false">Tambah sticker</button>
+        <button type="button" role="tab" data-tab="category" aria-selected="false">Kategori</button>
+        <button id="logoutButton" class="logout" type="button">Keluar</button>
+      </nav>
+
+      <div class="content">
+        <form id="layoutForm" data-panel="upload">
+          <h1>Upload layout</h1>
+          <div class="upload-grid">
+            <div class="card">
+              <h2>1. Pilih desain</h2>
+              <label class="drop">
+                <strong id="fileName">Klik atau tarik PNG ke sini</strong>
+                <small>Area foto sebaiknya transparan</small>
+                <input id="layoutPng" name="png" type="file" accept="image/png,.png" required>
+              </label>
+              <h2>2. Tandai area foto</h2>
+              <p class="muted">Geser di area kosong untuk membuat kotak (maks. 8). Geser kotak untuk memindah, tarik titik ungu untuk mengubah ukuran.</p>
+              <div class="preview">
+                <canvas id="layoutPreview" aria-label="Pratinjau PNG dan area foto" hidden></canvas>
+                <p id="previewPlaceholder">Pratinjau muncul setelah PNG dipilih.</p>
+              </div>
+              <div class="row">
+                <span id="slotCount" aria-live="polite">Belum ada area foto</span>
+                <button id="undoSlot" class="btn" type="button" disabled>Urungkan</button>
+                <button id="removeSlot" class="btn danger" type="button" disabled>Hapus kotak</button>
+              </div>
+            </div>
+            <div class="card details">
+              <h2>3. Isi detail</h2>
+              <label for="layoutName">Nama layout</label>
+              <input id="layoutName" name="name" type="text" maxlength="60" required>
+              <label for="layoutCategory">Kategori</label>
+              <select id="layoutCategory" name="category" required>
+                <option>Single</option><option>Strip</option><option>Grid</option>
+              </select>
+              <button id="saveLayout" class="btn primary" type="submit" disabled>Publish layout</button>
+              <p id="saveStatus" class="admin-status" role="status" aria-live="polite"></p>
+            </div>
+          </div>
+        </form>
+
+        <section data-panel="list" hidden>
+          <h1>Daftar layout</h1>
+          <div class="row">
+            <input id="searchLayout" type="search" placeholder="Cari nama atau kategori" aria-label="Cari layout">
+            <button id="refreshLayouts" class="btn" type="button">Muat ulang</button>
+          </div>
+          <p id="savedStatus" class="admin-status" role="status" aria-live="polite"></p>
+          <div id="savedLayouts" class="saved-layouts"></div>
+        </section>
+
+        <section data-panel="frames" hidden>
+          <h1>Tambah frame</h1>
+          <div class="upload-grid">
+            <div class="frame-editor-stack">
+              <form id="frameLayoutForm" class="card asset-form">
+                <h2>Buat frame tanpa PNG</h2>
+                <p class="muted">Atur ukuran kanvas, lalu gambar dan atur posisi area foto.</p>
+                <label for="frameLayoutName">Nama frame</label>
+                <input id="frameLayoutName" name="name" type="text" maxlength="60" required>
+                <div class="frame-size-fields">
+                  <label for="frameLayoutWidth">Lebar (px)
+                    <input id="frameLayoutWidth" name="width" type="number" min="100" max="4000" step="50" value="800" required>
+                  </label>
+                  <label for="frameLayoutHeight">Tinggi (px)
+                    <input id="frameLayoutHeight" name="height" type="number" min="100" max="4000" step="50" value="1200" required>
+                  </label>
+                </div>
+                <h3>Area foto</h3>
+                <p class="muted">Geser untuk membuat kotak. Geser kotak untuk memindah, atau tarik titik ungu untuk mengubah ukuran (maks. 8).</p>
+                <div class="preview frame-layout-preview">
+                  <canvas id="frameLayoutPreview" aria-label="Pratinjau ukuran frame dan area foto"></canvas>
+                </div>
+                <div class="row">
+                  <span id="frameLayoutSlotCount" aria-live="polite">Belum ada area foto</span>
+                  <button id="undoFrameSlot" class="btn" type="button" disabled>Urungkan</button>
+                  <button id="removeFrameSlot" class="btn danger" type="button" disabled>Hapus kotak</button>
+                </div>
+                <button id="saveFrameLayout" class="btn primary" type="submit" disabled>Simpan frame</button>
+                <p id="frameLayoutStatus" class="admin-status" role="status" aria-live="polite"></p>
+              </form>
+              <form id="frameAssetForm" class="card asset-form">
+                <h2>Upload frame PNG</h2>
+                <label for="frameAssetName">Nama frame</label>
+                <input id="frameAssetName" name="name" type="text" maxlength="60" required>
+                <label class="drop">
+                  <strong id="frameFileName">Klik atau tarik PNG ke sini</strong>
+                  <small>PNG maksimal 4 MB</small>
+                  <input id="frameAssetFile" name="png" type="file" accept="image/png,.png" required>
+                </label>
+                <button class="btn primary" type="submit">Tambah frame PNG</button>
+                <p id="frameAssetStatus" class="admin-status" role="status" aria-live="polite"></p>
+              </form>
+            </div>
+            <div class="frame-editor-stack">
+              <section class="card">
+                <h2>Frame buatan</h2>
+                <div id="frameLayoutItems" class="saved-layouts"></div>
+              </section>
+              <section class="card">
+                <h2>Frame PNG</h2>
+                <div id="frameAssets" class="saved-layouts"></div>
+              </section>
+            </div>
+          </div>
+        </section>
+
+        <section data-panel="stickers" hidden>
+          <h1>Tambah sticker</h1>
+          <div class="upload-grid">
+            <form id="stickerAssetForm" class="card asset-form">
+              <h2>Upload sticker PNG</h2>
+              <label for="stickerAssetName">Nama sticker</label>
+              <input id="stickerAssetName" name="name" type="text" maxlength="60" required>
+              <label class="drop">
+                <strong id="stickerFileName">Klik atau tarik PNG ke sini</strong>
+                <small>PNG transparan disarankan · maksimal 4 MB</small>
+                <input id="stickerAssetFile" name="png" type="file" accept="image/png,.png" required>
+              </label>
+              <button class="btn primary" type="submit">Tambah sticker</button>
+              <p id="stickerAssetStatus" class="admin-status" role="status" aria-live="polite"></p>
+            </form>
+            <section class="card">
+              <h2>Sticker tambahan</h2>
+              <div id="stickerAssets" class="saved-layouts"></div>
+            </section>
+          </div>
+        </section>
+
+        <section data-panel="category" hidden>
+          <h1>Kategori</h1>
+          <div class="card">
+            <form id="categoryForm" class="row">
+              <input id="categoryName" maxlength="30" placeholder="Contoh: Wedding" aria-label="Nama kategori baru" required>
+              <button class="btn primary" type="submit">Tambah kategori</button>
+            </form>
+            <p id="categoryStatus" class="admin-status" role="status"></p>
+            <ul id="categoryList"></ul>
+            <p class="muted">Kategori tambahan saat ini hanya tersimpan di browser ini.</p>
+          </div>
+        </section>
       </div>
-
-      <form id="layoutForm" class="admin-card">
-        <div class="layout-fields">
-          <label for="layoutName">Layout name
-            <input id="layoutName" name="name" type="text" maxlength="60" required>
-          </label>
-          <label for="layoutCategory">Category
-            <select id="layoutCategory" name="category" required>
-              <option value="Single">Single</option>
-              <option value="Strip">Strip</option>
-              <option value="Grid">Grid</option>
-            </select>
-          </label>
-          <label for="layoutPng">PNG design
-            <input id="layoutPng" name="png" type="file" accept="image/png,.png" required>
-          </label>
-        </div>
-
-        <div class="slot-instructions">
-          <strong>Atur area foto:</strong> drag di ruang kosong untuk membuat area. Drag area yang sudah dibuat untuk memindahkannya; tarik handle ungu untuk mengubah ukurannya.
-        </div>
-
-        <div class="editor-workspace">
-          <div class="preview-shell">
-            <canvas id="layoutPreview" aria-label="Pratinjau PNG dan area foto" hidden></canvas>
-            <p id="previewPlaceholder">Pilih PNG untuk mulai mengatur area foto.</p>
-          </div>
-          <aside class="slot-tools">
-            <p id="slotCount" class="slot-count" aria-live="polite">Belum ada area foto</p>
-            <p>Setiap kotak akan diisi satu foto. Maksimal 8 area per layout.</p>
-            <button id="undoSlot" class="admin-secondary" type="button" disabled>Undo area terakhir</button>
-            <button id="removeSlot" class="admin-secondary" type="button" disabled>Hapus area terpilih</button>
-            <button id="saveLayout" class="admin-primary" type="submit" disabled>Publish layout</button>
-            <p id="saveStatus" class="admin-status" role="status" aria-live="polite"></p>
-          </aside>
-        </div>
-      </form>
-
-      <section class="admin-card saved-card" aria-labelledby="savedTitle">
-        <div class="saved-heading">
-          <div>
-            <h2 id="savedTitle">Published layouts</h2>
-            <p>Layout ini tersedia bagi semua pengunjung Manual Mode.</p>
-          </div>
-          <button id="refreshLayouts" class="admin-secondary" type="button">Refresh</button>
-        </div>
-        <p id="savedStatus" class="admin-status" role="status" aria-live="polite"></p>
-        <div id="savedLayouts" class="saved-layouts"></div>
-      </section>
     </section>
   </main>
 
-  <footer class="app-footer">
-    <div class="wrap">
+  <footer class="site-footer">
+    <div class="site-footer-inner">
       <p>&copy; 2026 wednbOOth | All Rights Reserved</p>
       <p>Made with <span>♡</span> for your special moments</p>
     </div>
   </footer>
 
   <script src="layoutframe.js" defer></script>
+  <script src="layoutframe-admin.js" defer></script>
 </body>
 </html>

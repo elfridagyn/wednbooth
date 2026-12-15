@@ -113,6 +113,11 @@ main:has(#drawers button:nth-child(4)[aria-pressed=true]) .drawer {
 main #frames button { height: 48px; padding: 0; border: 3px dashed #fff; border-radius: 8px; background-size: cover; box-shadow: 0 2px 5px #0004; transform: rotate(-4deg); }
 main #frames button:nth-child(even) { transform: rotate(4deg); }
 main #frames button[aria-pressed=true] { transform: scale(1.15); outline: 3px solid var(--ink); }
+main #frames button.custom-frame-layout-choice,
+main #frames button.custom-frame-layout-choice:nth-child(even){transform:none;border:2px solid #8f5ca5;background:#fff;overflow:hidden}
+main #frames button.custom-frame-layout-choice[aria-pressed=true]{transform:scale(1.15)}
+.frame-layout-mini{position:relative;display:block;max-width:38px;max-height:38px;margin:auto;background:#f3b6c1;border:1px solid #8f5ca5}
+.frame-layout-mini-slot{position:absolute;box-sizing:border-box;background:#fff;border:1px solid #2f3e46}
 #stickers{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;max-height:320px;overflow-y:auto;padding:14px;margin-bottom:12px;background:#fff;border-radius:12px}
 main #stickers button{min-width:60px;height:60px;background:none;border:2px dashed #c8a1da;border-radius:40% 60% 55% 45%;box-shadow:none;font-size:2rem;padding:4px 8px}
 main #stickers button.word{font:800 .95rem var(--font);background:#f3b6c1;border:4px solid #fff;border-radius:99px;height:auto;box-shadow:0 2px 6px #0004}
@@ -130,7 +135,7 @@ main #stickers button.word{font:800 .95rem var(--font);background:#f3b6c1;border
 #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:3}
 #thumbs{display:grid;grid-template-columns:140px;gap:10px;max-height:none;overflow:visible;padding:0}
 #thumbs.two{grid-template-columns:repeat(2,110px)}
-main #thumbs button{aspect-ratio:var(--ar);min-height:0}
+main #thumbs button{aspect-ratio:var(--shot-ar,var(--ar));min-height:0}
 #thumbs img{height:100%;object-fit:cover}
 @media (max-width:700px){.booth{grid-template-columns:1fr}#thumbs,#thumbs.two{grid-template-columns:repeat(3,minmax(0,90px));justify-content:center}}
 
@@ -158,6 +163,7 @@ main #stickers button{min-width:52px;height:52px;font-size:1.7rem}
   main .craft{grid-template-columns:1fr}
   main .craft > div:first-child{width:100%}
   .hang{position:static;order:-1}
+  .hang::after{right:0}
   .hang canvas{max-height:56vh}
 }
 
@@ -253,9 +259,9 @@ main .hang{z-index:0}
 #manualQrStatus.is-error{color:#b00020}
 #manualQrLink{display:block;margin-top:8px;color:inherit;font-size:.8rem;overflow-wrap:anywhere}
 .manual-qr-close{float:right;margin:-12px -12px 4px;padding:4px 10px;border:0;border-radius:50%;background:#ffffffb8;color:var(--ink);font-size:1.25rem;cursor:pointer}
-.printout-stage{position:relative;isolation:isolate;width:min(340px,100%);height:clamp(400px,55vh,500px);margin:18px auto 12px}
-.printout-paper{position:absolute;z-index:3;top:148px;left:50%;width:max-content;max-width:70%;transform:translate(-50%,0)}
-.printout-paper img{display:block;width:auto;height:auto;max-width:100%;max-height:clamp(160px,34vh,280px);object-fit:contain;border-radius:0}
+.printout-stage{position:relative;isolation:isolate;width:min(420px,100%);height:clamp(450px,68vh,620px);margin:18px auto 12px}
+.printout-paper{position:absolute;z-index:3;top:148px;left:50%;width:max-content;max-width:90%;transform:translate(-50%,0)}
+.printout-paper img{display:block;width:auto;height:auto;max-width:100%;max-height:clamp(220px,48vh,420px);object-fit:contain;border-radius:0}
 .printout-printer{position:absolute;z-index:2;top:10px;left:50%;width:min(290px,94%);height:150px;transform:translateX(-50%) scale(.9);transform-origin:top center;filter:drop-shadow(0 14px 12px #35264635)}
 .printer-body{position:absolute;inset:0 0 auto;height:104px;border:2px solid #fff9;border-radius:26px;background:linear-gradient(155deg,#d9bce3 0%,#bd8dce 54%,#a874bf 100%);box-shadow:inset 0 3px 4px #fff9,inset 0 -7px 10px #744b8b45,0 5px 9px #5b3b6940}
 .printer-light{position:absolute;top:38px;left:22px;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff827a,#ff2d36 62%,#d60020);box-shadow:0 2px 6px #9b183d66, inset 0 1px 2px #fff8}
@@ -266,6 +272,11 @@ main .hang{z-index:0}
 #s4:not(.is-result-ready) .printout-paper{visibility:hidden}
 .manual-print-animation-viewport{position:fixed;inset:0;z-index:20;overflow:hidden;pointer-events:none}
 .manual-printed-strip{position:absolute;display:block;max-width:none;border-radius:0;box-shadow:none;transform-origin:top center;backface-visibility:hidden;will-change:transform,clip-path,opacity}
+.new-badge{position:absolute;top:6px;right:6px;z-index:2;padding:3px 8px;border-radius:999px;background:#a32150;color:#fff;font:800 .68rem var(--font);letter-spacing:.04em;line-height:1.2}
+#layouts .frame{position:relative}
+#frames button.custom-frame-choice{border-style:solid;background-position:center;background-size:cover}
+#stickers button.custom-sticker{position:relative}
+#stickers button.custom-sticker .new-badge{top:-7px;right:-7px;padding:3px 6px;font-size:.58rem}
 </style>
 </head>
 <body>
@@ -480,6 +491,7 @@ const LAYOUTS = [
 const layoutLoadStatus = $("layoutLoadStatus");
 let layout, shots = [], slot = 0, timer = 0, facing = "user", stream, busy = false;
 let frame = "#ffffff", stickers = [], selected = null, drag = null;
+let customFrames = [], customFrameLayouts = [], customStickers = [], currentStickerCategory = "All", hasNewCustomLayouts = false;
 let footerMode = "logo", footerTextColor = "#2f3e46", addDate = false, addTime = false;
 
 const logo = new Image(); logo.onload = () => layout && draw(); logo.src = "LOGO.png";
@@ -506,7 +518,7 @@ function chooseCustomLayout(data) {
       custom: true,
       count: data.slots.length,
       cols: 1,
-      ratio: data.slots[0].width / data.slots[0].height
+      ratio: data.slots[0].width * data.width / (data.slots[0].height * data.height)
     };
     const image = new Image();
     image.onload = () => { if (layout === selectedLayout) draw(); };
@@ -691,7 +703,11 @@ async function go(n) {
   [1,2,3,4].forEach(i => $("s"+i).hidden = i !== n);
   stopCamera();
   if (n === 2) { renderThumbs(); await startCamera(); }
-  if (n === 3) draw();
+  if (n === 3) {
+    draw();
+    renderCustomFrameLayouts(customFrameLayouts);
+    syncFrameDrawerVisibility();
+  }
   if (n === 4) {
     scrollTo(0,0);
     await animateManualPrintedStrip();
@@ -716,6 +732,16 @@ async function loadCustomLayouts() {
     if (!response.ok) throw new Error(data?.error || `Server menolak permintaan (HTTP ${response.status}).`);
     if (!Array.isArray(data?.layouts)) throw new Error("Data custom layout dari server tidak valid.");
 
+    const assets = data.assets || {};
+    customFrames = Array.isArray(assets.frames) ? assets.frames : [];
+    customFrameLayouts = Array.isArray(assets.frameLayouts) ? assets.frameLayouts : [];
+    customStickers = Array.isArray(assets.stickers) ? assets.stickers : [];
+    renderCustomFrameLayouts(customFrameLayouts);
+    renderCustomFrames(customFrames);
+    renderSheet(currentStickerCategory);
+
+    const newCards = [];
+    const olderCards = [];
     data.layouts.forEach(item => {
       if (!item || !/^[a-f0-9]{24}$/.test(item.id) ||
           typeof item.name !== "string" ||
@@ -729,6 +755,7 @@ async function loadCustomLayouts() {
       card.type = "button";
       card.className = "card";
       card.dataset.cat = item.category;
+      card.dataset.isNew = String(item.isNew === true);
       card.addEventListener("click", () => chooseCustomLayout(item));
 
       const previewFrame = document.createElement("span");
@@ -739,14 +766,25 @@ async function loadCustomLayouts() {
       preview.alt = "";
       preview.loading = "lazy";
       previewFrame.appendChild(preview);
+      if (item.isNew === true) {
+        const badge = document.createElement("span");
+        badge.className = "new-badge";
+        badge.textContent = "NEW";
+        previewFrame.appendChild(badge);
+      }
 
       const title = document.createElement("b");
       title.textContent = item.name;
       const count = document.createElement("small");
       count.textContent = `${item.slots.length} foto`;
       card.append(previewFrame, title, count);
-      $("layouts").appendChild(card);
+      (item.isNew === true ? newCards : olderCards).push(card);
     });
+    const newLayoutCards = document.createDocumentFragment();
+    newCards.forEach(card => newLayoutCards.appendChild(card));
+    $("layouts").prepend(newLayoutCards);
+    olderCards.forEach(card => $("layouts").appendChild(card));
+    hasNewCustomLayouts = newCards.length > 0;
   } catch (error) {
     console.error("Custom layout tidak dapat dimuat:", error);
     layoutLoadStatus.textContent = location.protocol === "file:"
@@ -755,15 +793,24 @@ async function loadCustomLayouts() {
     layoutLoadStatus.hidden = false;
   }
 }
-loadCustomLayouts();
-["Semua","Single","Strip","Grid"].forEach(cat => {
-  const tab = button("tabs", cat, () => {
+function renderLayoutTabs() {
+  $("tabs").replaceChildren();
+  const categories = ["Semua","Single","Strip","Grid"];
+  if (hasNewCustomLayouts) categories.push("New");
+  categories.forEach(cat => {
+    const tab = button("tabs", cat, () => {
     [...$("tabs").children].forEach(t => t.setAttribute("aria-pressed", t === tab));
-    [...$("layouts").children].forEach(c => c.hidden = cat !== "Semua" && c.dataset.cat !== cat);
+    [...$("layouts").children].forEach(card => {
+      card.hidden = cat === "New"
+        ? card.dataset.isNew !== "true"
+        : cat !== "Semua" && card.dataset.cat !== cat;
+    });
     $("layouts").scrollLeft = 0;
   });
   tab.setAttribute("aria-pressed", cat === "Semua");
-});
+  });
+}
+loadCustomLayouts().finally(renderLayoutTabs);
 $("prev").onclick = () => $("layouts").scrollBy({left:-360});
 $("next").onclick = () => $("layouts").scrollBy({left:360});
 
@@ -792,6 +839,7 @@ function renderThumbs() {
       if (busy) return;
       retake = retake === i ? null : i; slot = i; renderThumbs();
     });
+    b.style.setProperty("--shot-ar", getPhotoRatio(i));
     b.setAttribute("aria-pressed", busy ? i === slot : retake === i);
     if (shot) { const img = shot.cloneNode(); img.alt = "Foto " + (i+1); b.appendChild(img); }
   });
@@ -843,6 +891,21 @@ function getPhotoRatio(index) {
     return box.width * layout.width / (box.height * layout.height);
   }
   return layout.ratio;
+}
+function drawImageCover(context, image, x, y, width, height) {
+  const sourceWidth = image.naturalWidth || image.width;
+  const sourceHeight = image.naturalHeight || image.height;
+  const sourceRatio = sourceWidth / sourceHeight;
+  const targetRatio = width / height;
+  let sx = 0, sy = 0, sw = sourceWidth, sh = sourceHeight;
+  if (sourceRatio > targetRatio) {
+    sw = sourceHeight * targetRatio;
+    sx = (sourceWidth - sw) / 2;
+  } else {
+    sh = sourceWidth / targetRatio;
+    sy = (sourceHeight - sh) / 2;
+  }
+  context.drawImage(image, sx, sy, sw, sh, x, y, width, height);
 }
 // Lingkaran filter memakai cuplikan dari kameramu
 function filterPreview() {
@@ -965,7 +1028,7 @@ function draw(showSelection = true) {
     if (shape === "Oval") ctx.ellipse(x+photoWidth/2, y+photoHeight/2, photoWidth/2, photoHeight/2, 0, 0, Math.PI*2);
     else if (shape === "Rounded" && ctx.roundRect) ctx.roundRect(x, y, photoWidth, photoHeight, Math.min(48, photoWidth/8, photoHeight/8));
     else ctx.rect(x,y,photoWidth,photoHeight);
-    ctx.clip(); ctx.drawImage(img,x,y,photoWidth,photoHeight); ctx.restore();
+    ctx.clip(); drawImageCover(ctx,img,x,y,photoWidth,photoHeight); ctx.restore();
   });
   if (layout.custom && layout.templateImage?.complete && layout.templateImage.naturalWidth) {
     ctx.drawImage(layout.templateImage, 0, 0, W, H);
@@ -1056,6 +1119,19 @@ drawers.forEach(name => {
   b.setAttribute("aria-pressed", name === drawers[0]);
 });
 
+function syncFrameDrawerVisibility() {
+  const frameButton = [...$("drawers").children].find(button => button.textContent === "Frame");
+  const frameDrawer = document.querySelector('.drawer[data-d="Frame"]');
+  if (!frameButton || !frameDrawer) return;
+  const hideFrame = Boolean(layout?.custom && layout.templateImage);
+  frameButton.hidden = hideFrame;
+  frameDrawer.hidden = hideFrame || frameButton.getAttribute("aria-pressed") !== "true";
+  if (hideFrame && frameButton.getAttribute("aria-pressed") === "true") {
+    const nextButton = [...$("drawers").children].find(button => !button.hidden);
+    nextButton?.click();
+  }
+}
+
 const brandModes = [
   ["none","🚫","No logo"],
   ["logo","","Current logo"],
@@ -1085,15 +1161,93 @@ $("addTime").onchange = e => { addTime = e.target.checked; draw(); };
 function swatch(label, css, apply) {
   const b = button("frames", "", () => { pick("frames", b); apply(); });
   b.style.background = css; b.title = b.ariaLabel = label;
+  return b;
 }
 ["#ffffff","#f3b6c1","#c8a1da","#c8edf3","#fff5a8","#93ad55","#dfc1a8","#8b0000","#000000"]
   .forEach(c => swatch(c, c, () => { frame = c; draw(); }));
 "kredacak abstrakred beigepinkacak blueabstrak blueorange browncow cherrybows floweredcheckered flowwy flowy leopard pardbrown pinkredcheckered redacakadut softpard star starpinkmaroon tigerblack bluepolka blueredpolka brownpolka brownybluepolka brownyexturedot brownypinkpolka butteryelpolka deepbluepolka fabriclace fabricminired fabricred floralblue greenpolka greenwaves jeanspolka lace maroonpolka matchapolka minipolkapinkgreen ministar navypolka pinkflower pinkleopardfur polka polkablue polkadots polkajeans polkamagenta polkamaroon polkawhite softstripes stargreenpink stripesbluered stripethin toscapolka yellowpinkpolka yellowpolka yellowstar"
-  .split(" ").forEach(name => swatch(name, `center/cover url(frames/${name}.jpg)`, () => {
+  .split(" ").forEach(name => {
+    const builtinFrame = swatch(name, `center/cover url(frames/${name}.jpg)`, () => {
     const img = new Image();
     img.onload = () => { frame = img; draw(); };
     img.src = `frames/${name}.jpg`;
-  }));
+    });
+    builtinFrame.dataset.builtinFrame = "true";
+  });
+function renderCustomFrames(assets) {
+  const container = $("frames");
+  container.querySelectorAll(".custom-frame-choice").forEach(button => button.remove());
+  const firstBuiltin = container.querySelector("[data-builtin-frame]");
+  assets.forEach(asset => {
+    if (!asset || !/^[a-f0-9]{24}$/.test(asset.id) ||
+        asset.type !== "frame" || typeof asset.name !== "string") {
+      console.error("Custom frame diabaikan karena datanya tidak valid:", asset);
+      return;
+    }
+    const src = `/api/layoutframes?asset=${encodeURIComponent(asset.id)}&type=frame`;
+    const choice = document.createElement("button");
+    choice.type = "button";
+    choice.className = "custom-frame-choice";
+    choice.title = choice.ariaLabel = asset.name;
+    choice.style.backgroundImage = `url("${src}")`;
+    choice.addEventListener("click", () => {
+      pick("frames", choice);
+      const image = new Image();
+      image.onload = () => { frame = image; draw(); };
+      image.onerror = () => console.error(`Custom frame "${asset.name}" gagal dimuat.`);
+      image.src = src;
+    });
+    container.insertBefore(choice, firstBuiltin);
+  });
+}
+function renderCustomFrameLayouts(frameLayouts) {
+  const container = $("frames");
+  container.querySelectorAll(".custom-frame-layout-choice").forEach(button => button.remove());
+  if (!layout) return;
+  const firstFrameChoice = container.querySelector(".custom-frame-choice, [data-builtin-frame]");
+  frameLayouts.forEach(frameLayout => {
+    if (!frameLayout || !/^[a-f0-9]{24}$/.test(frameLayout.id) ||
+        typeof frameLayout.name !== "string" ||
+        !Number.isInteger(frameLayout.width) || !Number.isInteger(frameLayout.height) ||
+        !Array.isArray(frameLayout.slots) || frameLayout.slots.length !== layout.count) {
+      return;
+    }
+    const choice = document.createElement("button");
+    choice.type = "button";
+    choice.className = "custom-frame-choice custom-frame-layout-choice";
+    choice.title = choice.ariaLabel = `${frameLayout.name} · ${frameLayout.slots.length} foto`;
+    const preview = document.createElement("span");
+    preview.className = "frame-layout-mini";
+    const previewScale = 38 / Math.max(frameLayout.width, frameLayout.height);
+    preview.style.width = `${frameLayout.width * previewScale}px`;
+    preview.style.height = `${frameLayout.height * previewScale}px`;
+    frameLayout.slots.forEach(box => {
+      const photoArea = document.createElement("i");
+      photoArea.className = "frame-layout-mini-slot";
+      photoArea.style.left = `${box.x * 100}%`;
+      photoArea.style.top = `${box.y * 100}%`;
+      photoArea.style.width = `${box.width * 100}%`;
+      photoArea.style.height = `${box.height * 100}%`;
+      preview.appendChild(photoArea);
+    });
+    choice.appendChild(preview);
+    choice.addEventListener("click", () => {
+      pick("frames", choice);
+      layout = {
+        ...frameLayout,
+        custom: true,
+        frameLayout: true,
+        count: frameLayout.slots.length,
+        cols: 1,
+        ratio: frameLayout.slots[0].width * frameLayout.width /
+          (frameLayout.slots[0].height * frameLayout.height)
+      };
+      draw();
+      syncFrameDrawerVisibility();
+    });
+    container.insertBefore(choice, firstFrameChoice);
+  });
+}
 $("custom").oninput = e => { frame = e.target.value; pick("frames", null); draw(); };
 
 function renderOrder() {
@@ -1145,7 +1299,32 @@ function loadSticker(src) {
 }
 
 function renderSheet(cat) {
+  currentStickerCategory = cat;
   $("stickers").innerHTML = "";
+  if (cat === "All") {
+    customStickers.forEach(asset => {
+      if (!asset || !/^[a-f0-9]{24}$/.test(asset.id) ||
+          asset.type !== "sticker" || typeof asset.name !== "string") {
+        console.error("Custom sticker diabaikan karena datanya tidak valid:", asset);
+        return;
+      }
+      const src = `/api/layoutframes?asset=${encodeURIComponent(asset.id)}&type=sticker`;
+      const choice = button("stickers", "", () => loadSticker(src));
+      choice.className = "pic custom-sticker";
+      choice.title = choice.ariaLabel = asset.name;
+      const image = document.createElement("img");
+      image.src = src;
+      image.alt = "";
+      image.loading = "lazy";
+      choice.appendChild(image);
+      if (asset.isNew === true) {
+        const badge = document.createElement("span");
+        badge.className = "new-badge";
+        badge.textContent = "NEW";
+        choice.appendChild(badge);
+      }
+    });
+  }
   const imageNumbers = cat === "All"
     ? STICKER_FILES.map(file => Number.parseInt(file, 10))
     : STICKER_CATEGORIES[cat] || [];
