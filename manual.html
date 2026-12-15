@@ -276,14 +276,20 @@ main .hang{z-index:0}
 .manual-printed-strip{position:absolute;display:block;max-width:none;border-radius:0;box-shadow:none;transform-origin:top center;backface-visibility:hidden;will-change:transform,clip-path,opacity}
 .new-badge{position:absolute;top:6px;right:6px;z-index:2;padding:3px 8px;border-radius:999px;background:#a32150;color:#fff;font:800 .68rem var(--font);letter-spacing:.04em;line-height:1.2}
 #layouts .frame{position:relative}
-#frames button.custom-frame-choice{position:relative;border-style:solid;background-position:center;background-size:cover}
-#frames button.custom-frame-choice .new-badge{
+#frames button.custom-frame-choice{position:relative;border-style:solid;background-position:center;background-size:cover;isolation:isolate}
+#frames button.custom-frame-choice[data-is-new="true"]::after{
+  content:"NEW";
+  position:absolute;
+  z-index:3;
   top:2px;
   right:2px;
   display:block;
   min-width:max-content;
   padding:2px 4px;
-  font-size:.52rem;
+  border-radius:999px;
+  background:#a32150;
+  color:#fff;
+  font:800 .52rem var(--font);
   line-height:1;
   letter-spacing:0;
   pointer-events:none;
@@ -1261,12 +1267,7 @@ function renderCustomFrames(assets) {
     choice.className = "custom-frame-choice";
     choice.title = choice.ariaLabel = asset.name;
     choice.style.backgroundImage = `url("${src}")`;
-    if (asset.isNew === true) {
-      const badge = document.createElement("span");
-      badge.className = "new-badge";
-      badge.textContent = "NEW";
-      choice.appendChild(badge);
-    }
+    choice.dataset.isNew = String(asset.isNew === true);
     choice.addEventListener("click", () => {
       pick("frames", choice);
       const image = new Image();
