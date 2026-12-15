@@ -40,6 +40,11 @@ main .card{flex:0 0 150px;display:flex;flex-direction:column;align-items:center;
 .custom-layout-preview{display:block;max-width:110px;max-height:220px;object-fit:contain;filter:drop-shadow(0 5px 8px #2f3e4630)}
 .paper{display:grid;gap:5px;padding:8px 8px 30px;background:#fff;border:1px solid var(--ink);box-shadow:0 8px 16px #2f3e4626;transition:transform .2s;position:relative}
 .paper i{display:block;width:var(--w);background:linear-gradient(135deg,#f3b6c1,#c8a1da 55%,#a9dcff)}
+.custom-layout-paper{display:block;box-sizing:border-box;overflow:hidden;padding:0}
+.paper.custom-layout-paper i.custom-layout-photo-slot{position:absolute;width:auto;background:linear-gradient(135deg,#f3b6c1,#c8a1da 55%,#a9dcff)}
+.custom-layout-photo-slot.shape-oval{border-radius:50%}
+.custom-layout-photo-slot.shape-star{clip-path:polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+.custom-layout-photo-slot.shape-heart{clip-path:polygon(50% 96%,8% 55%,5% 34%,12% 17%,27% 10%,40% 14%,50% 28%,60% 14%,73% 10%,88% 17%,95% 34%,92% 55%)}
 .paper::after{content:"wednbOOth";position:absolute;bottom:8px;left:0;right:0;font:800 10px var(--font);font-style:normal}
 .card:hover .paper{transform:translateY(-8px) rotate(-2deg)}
 .card b{font-size:1.05rem}
@@ -113,11 +118,6 @@ main:has(#drawers button:nth-child(4)[aria-pressed=true]) .drawer {
 main #frames button { height: 48px; padding: 0; border: 3px dashed #fff; border-radius: 8px; background-size: cover; box-shadow: 0 2px 5px #0004; transform: rotate(-4deg); }
 main #frames button:nth-child(even) { transform: rotate(4deg); }
 main #frames button[aria-pressed=true] { transform: scale(1.15); outline: 3px solid var(--ink); }
-main #frames button.custom-frame-layout-choice,
-main #frames button.custom-frame-layout-choice:nth-child(even){transform:none;border:2px solid #8f5ca5;background:#fff;overflow:hidden}
-main #frames button.custom-frame-layout-choice[aria-pressed=true]{transform:scale(1.15)}
-.frame-layout-mini{position:relative;display:block;max-width:38px;max-height:38px;margin:auto;background:#f3b6c1;border:1px solid #8f5ca5}
-.frame-layout-mini-slot{position:absolute;box-sizing:border-box;background:#fff;border:1px solid #2f3e46}
 #stickers{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;max-height:320px;overflow-y:auto;padding:14px;margin-bottom:12px;background:#fff;border-radius:12px}
 main #stickers button{min-width:60px;height:60px;background:none;border:2px dashed #c8a1da;border-radius:40% 60% 55% 45%;box-shadow:none;font-size:2rem;padding:4px 8px}
 main #stickers button.word{font:800 .95rem var(--font);background:#f3b6c1;border:4px solid #fff;border-radius:99px;height:auto;box-shadow:0 2px 6px #0004}
@@ -284,7 +284,9 @@ main .hang{z-index:0}
   <div class="wrap">
     <a href="index.html" class="logo" aria-label="wednbOOth"><span aria-hidden="true">wedn<span class="hl">b<span class="eye"><i></i></span><span class="eye"><i></i></span>th</span></span></a>
     <nav class="nav-actions" aria-label="Main navigation">
-      <a class="manual-mode-link" href="app.html" title="Go to Booth Mode">Booth Mode</a>
+      <a class="manual-mode-link" href="app.html" aria-label="Booth Mode" title="Go to Booth Mode">
+        <img src="boothmode.png" alt="">
+      </a>
       <button class="faq-trigger" type="button" popovertarget="manualHelpPanel" aria-label="Open FAQ and Contact Us" title="FAQ & Contact">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path d="M4 6h16M4 12h16M4 18h16" />
@@ -491,7 +493,7 @@ const LAYOUTS = [
 const layoutLoadStatus = $("layoutLoadStatus");
 let layout, shots = [], slot = 0, timer = 0, facing = "user", stream, busy = false;
 let frame = "#ffffff", stickers = [], selected = null, drag = null;
-let customFrames = [], customFrameLayouts = [], customStickers = [], currentStickerCategory = "All", hasNewCustomLayouts = false;
+let customFrames = [], customStickers = [], currentStickerCategory = "All", hasNewCustomLayouts = false;
 let footerMode = "logo", footerTextColor = "#2f3e46", addDate = false, addTime = false;
 
 const logo = new Image(); logo.onload = () => layout && draw(); logo.src = "LOGO.png";
@@ -520,14 +522,16 @@ function chooseCustomLayout(data) {
       cols: 1,
       ratio: data.slots[0].width * data.width / (data.slots[0].height * data.height)
     };
-    const image = new Image();
-    image.onload = () => { if (layout === selectedLayout) draw(); };
-    image.onerror = () => {
-      layoutLoadStatus.textContent = `Preview layout "${data.name}" gagal dimuat.`;
-      layoutLoadStatus.hidden = false;
-    };
-    image.src = `/api/layoutframes?asset=${encodeURIComponent(data.id)}`;
-    selectedLayout.templateImage = image;
+    if (data.templateType !== "editable") {
+      const image = new Image();
+      image.onload = () => { if (layout === selectedLayout) draw(); };
+      image.onerror = () => {
+        layoutLoadStatus.textContent = `Preview layout "${data.name}" gagal dimuat.`;
+        layoutLoadStatus.hidden = false;
+      };
+      image.src = `/api/layoutframes?asset=${encodeURIComponent(data.id)}`;
+      selectedLayout.templateImage = image;
+    }
     layout = selectedLayout;
     shots = Array(data.slots.length).fill(null); slot = 0; stickers = []; selected = null;
   }
@@ -705,7 +709,6 @@ async function go(n) {
   if (n === 2) { renderThumbs(); await startCamera(); }
   if (n === 3) {
     draw();
-    renderCustomFrameLayouts(customFrameLayouts);
     syncFrameDrawerVisibility();
   }
   if (n === 4) {
@@ -734,9 +737,7 @@ async function loadCustomLayouts() {
 
     const assets = data.assets || {};
     customFrames = Array.isArray(assets.frames) ? assets.frames : [];
-    customFrameLayouts = Array.isArray(assets.frameLayouts) ? assets.frameLayouts : [];
     customStickers = Array.isArray(assets.stickers) ? assets.stickers : [];
-    renderCustomFrameLayouts(customFrameLayouts);
     renderCustomFrames(customFrames);
     renderSheet(currentStickerCategory);
 
@@ -760,12 +761,33 @@ async function loadCustomLayouts() {
 
       const previewFrame = document.createElement("span");
       previewFrame.className = "frame";
-      const preview = document.createElement("img");
-      preview.className = "custom-layout-preview";
-      preview.src = `/api/layoutframes?asset=${encodeURIComponent(item.id)}`;
-      preview.alt = "";
-      preview.loading = "lazy";
-      previewFrame.appendChild(preview);
+      const editable = item.templateType === "editable";
+      if (editable) {
+        const preview = document.createElement("span");
+        preview.className = "paper custom-layout-paper";
+        const previewScale = Math.min(112 / item.width, 220 / item.height);
+        preview.style.width = `${item.width * previewScale}px`;
+        preview.style.height = `${item.height * previewScale}px`;
+        item.slots.forEach(box => {
+          const photoArea = document.createElement("i");
+          photoArea.className = "custom-layout-photo-slot";
+          const areaShape = ["oval", "star", "heart"].includes(box.shape) ? box.shape : "rectangle";
+          photoArea.classList.add(`shape-${areaShape}`);
+          photoArea.style.left = `${box.x * 100}%`;
+          photoArea.style.top = `${box.y * 100}%`;
+          photoArea.style.width = `${box.width * 100}%`;
+          photoArea.style.height = `${box.height * 100}%`;
+          preview.appendChild(photoArea);
+        });
+        previewFrame.appendChild(preview);
+      } else {
+        const preview = document.createElement("img");
+        preview.className = "custom-layout-preview";
+        preview.src = `/api/layoutframes?asset=${encodeURIComponent(item.id)}`;
+        preview.alt = "";
+        preview.loading = "lazy";
+        previewFrame.appendChild(preview);
+      }
       if (item.isNew === true) {
         const badge = document.createElement("span");
         badge.className = "new-badge";
@@ -907,6 +929,36 @@ function drawImageCover(context, image, x, y, width, height) {
   }
   context.drawImage(image, sx, sy, sw, sh, x, y, width, height);
 }
+function tracePhotoArea(context, photoShape, x, y, width, height) {
+  context.beginPath();
+  if (photoShape === "oval") {
+    context.ellipse(x + width / 2, y + height / 2, width / 2, height / 2, 0, 0, Math.PI * 2);
+  } else if (photoShape === "star") {
+    const centerX = x + width / 2, centerY = y + height / 2;
+    const outerRadius = Math.min(width, height) / 2, innerRadius = outerRadius * .45;
+    for (let point = 0; point < 10; point++) {
+      const angle = -Math.PI / 2 + point * Math.PI / 5;
+      const radius = point % 2 ? innerRadius : outerRadius;
+      const pointX = centerX + Math.cos(angle) * radius;
+      const pointY = centerY + Math.sin(angle) * radius;
+      if (point === 0) context.moveTo(pointX, pointY);
+      else context.lineTo(pointX, pointY);
+    }
+    context.closePath();
+  } else if (photoShape === "heart") {
+    const centerX = x + width / 2;
+    context.moveTo(centerX, y + height);
+    context.bezierCurveTo(x + width * .05, y + height * .58, x, y + height * .4, x, y + height * .25);
+    context.bezierCurveTo(x, y + height * .05, x + width * .25, y, centerX, y + height * .22);
+    context.bezierCurveTo(x + width * .75, y, x + width, y + height * .05, x + width, y + height * .25);
+    context.bezierCurveTo(x + width, y + height * .4, x + width * .95, y + height * .58, centerX, y + height);
+    context.closePath();
+  } else if (photoShape === "rounded" && context.roundRect) {
+    context.roundRect(x, y, width, height, Math.min(48, width / 8, height / 8));
+  } else {
+    context.rect(x, y, width, height);
+  }
+}
 // Lingkaran filter memakai cuplikan dari kameramu
 function filterPreview() {
   const vw = video.videoWidth, vh = video.videoHeight, s = Math.min(vw,vh);
@@ -1024,10 +1076,9 @@ function draw(showSelection = true) {
     const y = layout.custom ? box.y*H : box.y;
     const photoWidth = layout.custom ? box.width*W : box.width;
     const photoHeight = layout.custom ? box.height*H : box.height;
-    ctx.save(); ctx.beginPath();
-    if (shape === "Oval") ctx.ellipse(x+photoWidth/2, y+photoHeight/2, photoWidth/2, photoHeight/2, 0, 0, Math.PI*2);
-    else if (shape === "Rounded" && ctx.roundRect) ctx.roundRect(x, y, photoWidth, photoHeight, Math.min(48, photoWidth/8, photoHeight/8));
-    else ctx.rect(x,y,photoWidth,photoHeight);
+    const photoShape = shape === "layout" && layout.custom ? box.shape || "rectangle" : shape;
+    ctx.save();
+    tracePhotoArea(ctx, photoShape, x, y, photoWidth, photoHeight);
     ctx.clip(); drawImageCover(ctx,img,x,y,photoWidth,photoHeight); ctx.restore();
   });
   if (layout.custom && layout.templateImage?.complete && layout.templateImage.naturalWidth) {
@@ -1106,7 +1157,7 @@ function drawHandles(st) {
   ctx.restore();
 }
 
-let shape = "Kotak", swapFrom = null;
+let shape = "layout", swapFrom = null;
 const pick = (parent, b) => [...$(parent).children].forEach(c => c.setAttribute("aria-pressed", c === b));
 
 const drawers = ["Frame","Sticker","Arrange photos","Logo & Text"];
@@ -1200,54 +1251,6 @@ function renderCustomFrames(assets) {
     container.insertBefore(choice, firstBuiltin);
   });
 }
-function renderCustomFrameLayouts(frameLayouts) {
-  const container = $("frames");
-  container.querySelectorAll(".custom-frame-layout-choice").forEach(button => button.remove());
-  if (!layout) return;
-  const firstFrameChoice = container.querySelector(".custom-frame-choice, [data-builtin-frame]");
-  frameLayouts.forEach(frameLayout => {
-    if (!frameLayout || !/^[a-f0-9]{24}$/.test(frameLayout.id) ||
-        typeof frameLayout.name !== "string" ||
-        !Number.isInteger(frameLayout.width) || !Number.isInteger(frameLayout.height) ||
-        !Array.isArray(frameLayout.slots) || frameLayout.slots.length !== layout.count) {
-      return;
-    }
-    const choice = document.createElement("button");
-    choice.type = "button";
-    choice.className = "custom-frame-choice custom-frame-layout-choice";
-    choice.title = choice.ariaLabel = `${frameLayout.name} · ${frameLayout.slots.length} foto`;
-    const preview = document.createElement("span");
-    preview.className = "frame-layout-mini";
-    const previewScale = 38 / Math.max(frameLayout.width, frameLayout.height);
-    preview.style.width = `${frameLayout.width * previewScale}px`;
-    preview.style.height = `${frameLayout.height * previewScale}px`;
-    frameLayout.slots.forEach(box => {
-      const photoArea = document.createElement("i");
-      photoArea.className = "frame-layout-mini-slot";
-      photoArea.style.left = `${box.x * 100}%`;
-      photoArea.style.top = `${box.y * 100}%`;
-      photoArea.style.width = `${box.width * 100}%`;
-      photoArea.style.height = `${box.height * 100}%`;
-      preview.appendChild(photoArea);
-    });
-    choice.appendChild(preview);
-    choice.addEventListener("click", () => {
-      pick("frames", choice);
-      layout = {
-        ...frameLayout,
-        custom: true,
-        frameLayout: true,
-        count: frameLayout.slots.length,
-        cols: 1,
-        ratio: frameLayout.slots[0].width * frameLayout.width /
-          (frameLayout.slots[0].height * frameLayout.height)
-      };
-      draw();
-      syncFrameDrawerVisibility();
-    });
-    container.insertBefore(choice, firstFrameChoice);
-  });
-}
 $("custom").oninput = e => { frame = e.target.value; pick("frames", null); draw(); };
 
 function renderOrder() {
@@ -1262,10 +1265,11 @@ function renderOrder() {
     const img = shot.cloneNode(); img.alt = "Foto " + (i+1); b.appendChild(img);
   });
 }
-[["Kotak","☐"],["Rounded","▢"],["Oval","⬭"]].forEach(([name,icon]) => {
-  const b = button("shapes", icon, () => { shape = name; pick("shapes", b); draw(); });
-  b.title = b.ariaLabel = name;
-  b.setAttribute("aria-pressed", name === shape);
+[["layout","▧","Sesuai layout"],["rectangle","☐","Kotak"],["rounded","▢","Rounded"],["oval","⬭","Oval"],["star","☆","Bintang"],["heart","♡","Love"]]
+  .forEach(([name,icon,label]) => {
+    const b = button("shapes", icon, () => { shape = name; pick("shapes", b); draw(); });
+    b.title = b.ariaLabel = label;
+    b.setAttribute("aria-pressed", name === shape);
 });
 
 function select(st) { selected = st; draw(); }

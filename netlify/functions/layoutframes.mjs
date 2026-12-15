@@ -14,6 +14,7 @@ const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_BODY_CHARS = 5_800_000;
 const MAX_IMAGE_PIXELS = 12_000_000;
 const CATEGORIES = new Set(["Single", "Strip", "Grid"]);
+const PHOTO_AREA_SHAPES = new Set(["rectangle", "oval", "star", "heart"]);
 
 const json = (body, status = 200, headers = {}) =>
     new Response(JSON.stringify(body), {
@@ -95,29 +96,32 @@ function normalizeAsset(body) {
 }
 
 function normalizeFrameLayout(body) {
-      const name = typeof body.name === "string" ? body.name.trim() : "";
-      const width = body.width;
-      const height = body.height;
-      if (!name || name.length > 60) throw new Error("Nama frame wajib diisi (maksimal 60 karakter).");
-      if (!Number.isInteger(width) || !Number.isInteger(height) ||
-          width < 100 || height < 100 || width > 4000 || height > 4000 ||
-          width * height > MAX_IMAGE_PIXELS) {
-          throw new Error("Ukuran frame harus 100–4000 px dan maksimal 12 megapiksel.");
-      }
-      if (!Array.isArray(body.slots) || body.slots.length < 1 || body.slots.length > 8) {
-          throw new Error("Frame harus memiliki 1 sampai 8 area foto.");
-      }
-      const slots = body.slots.map(slot => {
-          if (!slot || typeof slot !== "object") throw new Error("Area foto tidak valid.");
-          const { x, y, width: slotWidth, height: slotHeight } = slot;
-          if (![x, y, slotWidth, slotHeight].every(Number.isFinite) ||
-              x < 0 || y < 0 || slotWidth <= 0 || slotHeight <= 0 ||
-              x + slotWidth > 1.00001 || y + slotHeight > 1.00001) {
-              throw new Error("Setiap area foto harus berada di dalam frame.");
-          }
-          return { x, y, width: slotWidth, height: slotHeight };
-      });
-      return { name, width, height, slots };
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const width = body.width;
+    const height = body.height;
+    if (!name || name.length > 60) throw new Error("Nama layout wajib diisi (maksimal 60 karakter).");
+    if (!CATEGORIES.has(body.category)) throw new Error("Kategori layout tidak valid.");
+    if (!Number.isInteger(width) || !Number.isInteger(height) ||
+        width < 100 || height < 100 || width > 4000 || height > 4000 ||
+        width * height > MAX_IMAGE_PIXELS) {
+        throw new Error("Ukuran layout harus 100–4000 px dan maksimal 12 megapiksel.");
+    }
+    if (!Array.isArray(body.slots) || body.slots.length < 1 || body.slots.length > 8) {
+        throw new Error("Layout harus memiliki 1 sampai 8 area foto.");
+    }
+    const slots = body.slots.map(slot => {
+        if (!slot || typeof slot !== "object") throw new Error("Area foto tidak valid.");
+        const { x, y, width: slotWidth, height: slotHeight } = slot;
+        const shape = slot.shape === undefined ? "rectangle" : slot.shape;
+        if (![x, y, slotWidth, slotHeight].every(Number.isFinite) ||
+            x < 0 || y < 0 || slotWidth <= 0 || slotHeight <= 0 ||
+            x + slotWidth > 1.00001 || y + slotHeight > 1.00001) {
+            throw new Error("Setiap area foto harus berada di dalam layout.");
+        }
+        if (!PHOTO_AREA_SHAPES.has(shape)) throw new Error("Bentuk area foto tidak valid.");
+        return { x, y, width: slotWidth, height: slotHeight, shape };
+    });
+    return { name, category: body.category, width, height, slots };
 }
 
 async function readJson(request) {
@@ -148,12 +152,14 @@ function normalizeLayout(body) {
     const slots = body.slots.map(slot => {
         if (!slot || typeof slot !== "object") throw new Error("Area foto tidak valid.");
         const { x, y, width, height } = slot;
+        const shape = slot.shape === undefined ? "rectangle" : slot.shape;
         if (![x, y, width, height].every(Number.isFinite) ||
             x < 0 || y < 0 || width <= 0 || height <= 0 ||
             x + width > 1.00001 || y + height > 1.00001) {
             throw new Error("Setiap area foto harus berada di dalam PNG.");
         }
-        return { x, y, width, height };
+        if (!PHOTO_AREA_SHAPES.has(shape)) throw new Error("Bentuk area foto tidak valid.");
+        return { x, y, width, height, shape };
     });
 
     const { png, width, height } = decodePng(body.pngBase64);
@@ -170,6 +176,7 @@ function publicLayout(layout) {
         slots: layout.slots,
         createdAt: layout.createdAt,
         isNew: Date.now() - layout.createdAt < NEW_ITEM_TTL_MS,
+        templateType: "png",
         imageUrl: `/api/layoutframes?asset=${encodeURIComponent(layout.id)}`
     };
 }
@@ -188,13 +195,19 @@ function publicAsset(asset) {
 }
 
 function publicFrameLayout(frameLayout) {
+    const category = CATEGORIES.has(frameLayout.category)
+        ? frameLayout.category
+        : frameLayout.slots.length === 1 ? "Single" : frameLayout.slots.length >= 5 ? "Grid" : "Strip";
     return {
         id: frameLayout.id,
         name: frameLayout.name,
+        category,
         width: frameLayout.width,
         height: frameLayout.height,
         slots: frameLayout.slots,
-        createdAt: frameLayout.createdAt
+        createdAt: frameLayout.createdAt,
+        isNew: Date.now() - frameLayout.createdAt < NEW_ITEM_TTL_MS,
+        templateType: "editable"
     };
 }
 
@@ -326,7 +339,7 @@ async function saveFrameLayout(store, body) {
         return json({ error: error.message }, 400);
     }
     const { blobs } = await store.list({ prefix: FRAME_LAYOUT_META_PREFIX });
-    if (blobs.length >= 100) return json({ error: "Maksimal 100 frame buatan." }, 409);
+    if (blobs.length >= 100) return json({ error: "Maksimal 100 layout buatan." }, 409);
 
     const metadata = {
         id: randomBytes(12).toString("hex"),
@@ -353,13 +366,14 @@ export default async request => {
         const store = getStore(STORE_NAME);
         const asset = url.searchParams.get("asset");
         if (asset) return getImage(store, asset, url.searchParams.get("type"));
-        const [layouts, frames, stickers, frameLayouts] = await Promise.all([
+        const [pngLayouts, frames, stickers, editableLayouts] = await Promise.all([
             listLayouts(store),
             listAssets(store, "frame"),
             listAssets(store, "sticker"),
             listFrameLayouts(store)
         ]);
-        return json({ layouts, assets: { frames, stickers, frameLayouts } });
+        const layouts = [...pngLayouts, ...editableLayouts].sort((a, b) => b.createdAt - a.createdAt);
+        return json({ layouts, assets: { frames, stickers, frameLayouts: editableLayouts } });
     }
     if (request.method !== "POST") {
         return json({ error: "Method not allowed." }, 405, { Allow: "GET, POST" });

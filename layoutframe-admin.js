@@ -2,6 +2,38 @@
   const $ = id => document.getElementById(id);
   const apiUrl = "/api/layoutframes";
   const maxPngBytes = 4 * 1024 * 1024;
+  const photoAreaShapes = new Set(["rectangle", "oval", "star", "heart"]);
+
+  function tracePhotoArea(context, shape, x, y, width, height) {
+    context.beginPath();
+    if (shape === "oval") {
+      context.ellipse(x + width / 2, y + height / 2, width / 2, height / 2, 0, 0, Math.PI * 2);
+    } else if (shape === "star") {
+      const centerX = x + width / 2;
+      const centerY = y + height / 2;
+      const outerRadius = Math.min(width, height) / 2;
+      const innerRadius = outerRadius * .45;
+      for (let point = 0; point < 10; point++) {
+        const angle = -Math.PI / 2 + point * Math.PI / 5;
+        const radius = point % 2 ? innerRadius : outerRadius;
+        const pointX = centerX + Math.cos(angle) * radius;
+        const pointY = centerY + Math.sin(angle) * radius;
+        if (point === 0) context.moveTo(pointX, pointY);
+        else context.lineTo(pointX, pointY);
+      }
+      context.closePath();
+    } else if (shape === "heart") {
+      const centerX = x + width / 2;
+      context.moveTo(centerX, y + height);
+      context.bezierCurveTo(x + width * .05, y + height * .58, x, y + height * .4, x, y + height * .25);
+      context.bezierCurveTo(x, y + height * .05, x + width * .25, y, centerX, y + height * .22);
+      context.bezierCurveTo(x + width * .75, y, x + width, y + height * .05, x + width, y + height * .25);
+      context.bezierCurveTo(x + width, y + height * .4, x + width * .95, y + height * .58, centerX, y + height);
+      context.closePath();
+    } else {
+      context.rect(x, y, width, height);
+    }
+  }
 
   function setStatus(element, message, isError = false) {
     element.textContent = message;
@@ -114,80 +146,30 @@
     }
   }
 
-  function drawFrameLayoutPreview(canvas, frameLayout) {
+  function drawEditableLayoutPreview(canvas, layout) {
+    const scale = 220 / Math.max(layout.width, layout.height);
+    canvas.width = Math.max(1, Math.round(layout.width * scale));
+    canvas.height = Math.max(1, Math.round(layout.height * scale));
     const context = canvas.getContext("2d");
-    const scale = Math.min(220 / frameLayout.width, 220 / frameLayout.height);
-    const width = frameLayout.width * scale;
-    const height = frameLayout.height * scale;
-    const offsetX = (canvas.width - width) / 2;
-    const offsetY = (canvas.height - height) / 2;
+    const width = canvas.width;
+    const height = canvas.height;
+    const offsetX = 0;
+    const offsetY = 0;
     context.clearRect(0, 0, canvas.width, canvas.height);
     context.fillStyle = "#f3b6c1";
     context.fillRect(offsetX, offsetY, width, height);
-    frameLayout.slots.forEach(slot => {
+    layout.slots.forEach(slot => {
       const x = offsetX + slot.x * width;
       const y = offsetY + slot.y * height;
       const slotWidth = slot.width * width;
       const slotHeight = slot.height * height;
+      tracePhotoArea(context, slot.shape || "rectangle", x, y, slotWidth, slotHeight);
       context.fillStyle = "rgba(255,255,255,.82)";
-      context.fillRect(x, y, slotWidth, slotHeight);
+      context.fill();
       context.strokeStyle = "#6d347f";
       context.lineWidth = 2;
-      context.strokeRect(x, y, slotWidth, slotHeight);
+      context.stroke();
     });
-  }
-
-  function createFrameLayoutCard(frameLayout) {
-    const card = document.createElement("article");
-    card.className = "saved-layout";
-    const preview = document.createElement("canvas");
-    preview.width = 240;
-    preview.height = 240;
-    preview.setAttribute("aria-label", `Pratinjau frame ${frameLayout.name}`);
-    drawFrameLayoutPreview(preview, frameLayout);
-    const title = document.createElement("h3");
-    title.textContent = frameLayout.name;
-    const details = document.createElement("p");
-    details.textContent = `${frameLayout.slots.length} area foto · ${frameLayout.width} × ${frameLayout.height} px`;
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.className = "admin-secondary";
-    remove.textContent = "Hapus";
-    remove.addEventListener("click", async () => {
-      if (!confirm(`Hapus frame "${frameLayout.name}"?`)) return;
-      remove.disabled = true;
-      try {
-        await request({ action: "deleteFrameLayout", id: frameLayout.id });
-        await refreshFrameLayouts();
-      } catch (error) {
-        setStatus($("frameLayoutStatus"), error.message, true);
-        remove.disabled = false;
-      }
-    });
-    card.append(preview, title, details, remove);
-    return card;
-  }
-
-  async function refreshFrameLayouts() {
-    const container = $("frameLayoutItems");
-    try {
-      const data = await request(null, "GET");
-      const frameLayouts = data.assets?.frameLayouts;
-      if (!Array.isArray(frameLayouts)) throw new Error("Daftar frame buatan dari server tidak valid.");
-      container.replaceChildren();
-      if (!frameLayouts.length) {
-        const empty = document.createElement("p");
-        empty.textContent = "Belum ada frame buatan.";
-        container.appendChild(empty);
-        return;
-      }
-      frameLayouts.forEach(frameLayout => container.appendChild(createFrameLayoutCard(frameLayout)));
-    } catch (error) {
-      container.replaceChildren();
-      const message = document.createElement("p");
-      message.textContent = error.message;
-      container.appendChild(message);
-    }
   }
 
   async function refreshLayouts() {
@@ -205,14 +187,24 @@
       data.layouts.forEach(layout => {
         const card = document.createElement("article");
         card.className = "saved-layout";
-        const image = document.createElement("img");
-        image.src = layout.imageUrl;
-        image.alt = layout.name;
-        image.loading = "lazy";
+        const isEditable = layout.templateType === "editable";
+        let preview;
+        if (isEditable) {
+          preview = document.createElement("canvas");
+          preview.width = 240;
+          preview.height = 240;
+          preview.setAttribute("aria-label", `Pratinjau layout ${layout.name}`);
+          drawEditableLayoutPreview(preview, layout);
+        } else {
+          preview = document.createElement("img");
+          preview.src = layout.imageUrl;
+          preview.alt = layout.name;
+          preview.loading = "lazy";
+        }
         const title = document.createElement("h3");
         title.textContent = layout.name;
         const details = document.createElement("p");
-        details.textContent = `${layout.category} · ${layout.slots.length} foto`;
+        details.textContent = `${layout.category} · ${layout.slots.length} foto · ${isEditable ? "Area foto" : "PNG"}`;
         if (layout.isNew) card.appendChild(createBadge());
         const remove = document.createElement("button");
         remove.type = "button";
@@ -222,14 +214,17 @@
           if (!confirm(`Hapus layout "${layout.name}"?`)) return;
           remove.disabled = true;
           try {
-            await request({ action: "delete", id: layout.id });
+            await request({
+              action: isEditable ? "deleteFrameLayout" : "delete",
+              id: layout.id
+            });
             await refreshLayouts();
           } catch (error) {
             setStatus($("savedStatus"), error.message, true);
             remove.disabled = false;
           }
         });
-        card.append(image, title, details, remove);
+        card.append(preview, title, details, remove);
         container.appendChild(card);
       });
     } catch (error) {
@@ -241,7 +236,6 @@
     refreshLayouts();
     refreshAssets("frame");
     refreshAssets("sticker");
-    refreshFrameLayouts();
   }
 
   function setAuthenticated(authenticated) {
@@ -282,6 +276,15 @@
   const layoutName = $("layoutName");
   const canvas = $("layoutPreview");
   const context = canvas.getContext("2d");
+  function duplicatePhotoArea(area) {
+    const offset = .02;
+    return {
+      ...area,
+      x: area.x + area.width + offset <= 1 ? area.x + offset : Math.max(0, area.x - offset),
+      y: area.y + area.height + offset <= 1 ? area.y + offset : Math.max(0, area.y - offset)
+    };
+  }
+
   let templateImage = null;
   let slots = [];
   let selectedSlot = -1;
@@ -290,7 +293,10 @@
   function updateLayoutControls() {
     $("slotCount").textContent = slots.length ? `${slots.length} area foto` : "Belum ada area foto";
     $("undoSlot").disabled = slots.length === 0;
+    $("duplicateSlot").disabled = selectedSlot < 0 || slots.length >= 8;
     $("removeSlot").disabled = selectedSlot < 0;
+    $("slotShape").disabled = selectedSlot < 0;
+    $("slotShape").value = selectedSlot < 0 ? "rectangle" : slots[selectedSlot].shape || "rectangle";
     $("saveLayout").disabled = !templateImage || !layoutName.value.trim() || slots.length === 0;
   }
 
@@ -303,11 +309,12 @@
       const y = slot.y * canvas.height;
       const width = slot.width * canvas.width;
       const height = slot.height * canvas.height;
+      tracePhotoArea(context, slot.shape || "rectangle", x, y, width, height);
       context.fillStyle = "rgba(143,92,165,.25)";
-      context.fillRect(x, y, width, height);
+      context.fill();
       context.strokeStyle = index === selectedSlot ? "#6d347f" : "#8f5ca5";
       context.lineWidth = Math.max(2, canvas.width / 300);
-      context.strokeRect(x, y, width, height);
+      context.stroke();
       const handleSize = Math.max(10, Math.min(canvas.width, canvas.height) * .018);
       context.fillStyle = "#8f5ca5";
       context.fillRect(x + width - handleSize / 2, y + height - handleSize / 2, handleSize, handleSize);
@@ -354,7 +361,7 @@
         setStatus($("saveStatus"), "Maksimal 8 area foto.", true);
         return;
       }
-      slots.push({ x: point.x, y: point.y, width: 0, height: 0 });
+      slots.push({ x: point.x, y: point.y, width: 0, height: 0, shape: "rectangle" });
       selectedSlot = slots.length - 1;
       pointerDrag = { mode: "create", index: selectedSlot, start: point };
       setStatus($("saveStatus"), "");
@@ -405,10 +412,24 @@
     selectedSlot = slots.length - 1;
     drawPreview();
   });
+  $("duplicateSlot").addEventListener("click", () => {
+    if (selectedSlot < 0 || slots.length >= 8) return;
+    slots.push(duplicatePhotoArea(slots[selectedSlot]));
+    selectedSlot = slots.length - 1;
+    setStatus($("saveStatus"), "");
+    drawPreview();
+  });
   $("removeSlot").addEventListener("click", () => {
     if (selectedSlot < 0) return;
     slots.splice(selectedSlot, 1);
     selectedSlot = -1;
+    drawPreview();
+  });
+  $("slotShape").addEventListener("change", () => {
+    if (selectedSlot < 0) return;
+    slots[selectedSlot].shape = photoAreaShapes.has($("slotShape").value)
+      ? $("slotShape").value
+      : "rectangle";
     drawPreview();
   });
 
@@ -465,7 +486,8 @@
           x: slot.x,
           y: slot.y,
           width: slot.width,
-          height: slot.height
+          height: slot.height,
+          shape: slot.shape || "rectangle"
         })),
         pngBase64
       });
@@ -508,7 +530,12 @@
       ? `${frameLayoutSlots.length} area foto`
       : "Belum ada area foto";
     $("undoFrameSlot").disabled = frameLayoutSlots.length === 0;
+    $("duplicateFrameSlot").disabled = selectedFrameSlot < 0 || frameLayoutSlots.length >= 8;
     $("removeFrameSlot").disabled = selectedFrameSlot < 0;
+    $("frameSlotShape").disabled = selectedFrameSlot < 0;
+    $("frameSlotShape").value = selectedFrameSlot < 0
+      ? "rectangle"
+      : frameLayoutSlots[selectedFrameSlot].shape || "rectangle";
     $("saveFrameLayout").disabled = !frameLayoutName.value.trim() ||
       !getFrameDimensions() || frameLayoutSlots.length === 0;
   }
@@ -523,11 +550,12 @@
       const y = slot.y * frameLayoutCanvas.height;
       const width = slot.width * frameLayoutCanvas.width;
       const height = slot.height * frameLayoutCanvas.height;
+      tracePhotoArea(frameLayoutContext, slot.shape || "rectangle", x, y, width, height);
       frameLayoutContext.fillStyle = "rgba(143,92,165,.25)";
-      frameLayoutContext.fillRect(x, y, width, height);
+      frameLayoutContext.fill();
       frameLayoutContext.strokeStyle = index === selectedFrameSlot ? "#6d347f" : "#8f5ca5";
       frameLayoutContext.lineWidth = Math.max(2, frameLayoutCanvas.width / 300);
-      frameLayoutContext.strokeRect(x, y, width, height);
+      frameLayoutContext.stroke();
       const handleSize = Math.max(10, Math.min(frameLayoutCanvas.width, frameLayoutCanvas.height) * .018);
       frameLayoutContext.fillStyle = "#8f5ca5";
       frameLayoutContext.fillRect(x + width - handleSize / 2, y + height - handleSize / 2, handleSize, handleSize);
@@ -584,7 +612,7 @@
         setStatus($("frameLayoutStatus"), "Maksimal 8 area foto.", true);
         return;
       }
-      frameLayoutSlots.push({ x: point.x, y: point.y, width: 0, height: 0 });
+      frameLayoutSlots.push({ x: point.x, y: point.y, width: 0, height: 0, shape: "rectangle" });
       selectedFrameSlot = frameLayoutSlots.length - 1;
       framePointerDrag = { mode: "create", index: selectedFrameSlot, start: point };
       setStatus($("frameLayoutStatus"), "");
@@ -637,10 +665,24 @@
     selectedFrameSlot = frameLayoutSlots.length - 1;
     drawFrameEditor();
   });
+  $("duplicateFrameSlot").addEventListener("click", () => {
+    if (selectedFrameSlot < 0 || frameLayoutSlots.length >= 8) return;
+    frameLayoutSlots.push(duplicatePhotoArea(frameLayoutSlots[selectedFrameSlot]));
+    selectedFrameSlot = frameLayoutSlots.length - 1;
+    setStatus($("frameLayoutStatus"), "");
+    drawFrameEditor();
+  });
   $("removeFrameSlot").addEventListener("click", () => {
     if (selectedFrameSlot < 0) return;
     frameLayoutSlots.splice(selectedFrameSlot, 1);
     selectedFrameSlot = -1;
+    drawFrameEditor();
+  });
+  $("frameSlotShape").addEventListener("change", () => {
+    if (selectedFrameSlot < 0) return;
+    frameLayoutSlots[selectedFrameSlot].shape = photoAreaShapes.has($("frameSlotShape").value)
+      ? $("frameSlotShape").value
+      : "rectangle";
     drawFrameEditor();
   });
   frameLayoutName.addEventListener("input", updateFrameLayoutControls);
@@ -653,25 +695,27 @@
     if (!dimensions || !frameLayoutSlots.length) return;
     const submit = $("saveFrameLayout");
     submit.disabled = true;
-    setStatus($("frameLayoutStatus"), "Menyimpan frame...");
+    setStatus($("frameLayoutStatus"), "Menyimpan layout...");
     try {
       const result = await request({
         action: "createFrameLayout",
         name: frameLayoutName.value,
+        category: $("frameLayoutCategory").value,
         ...dimensions,
         slots: frameLayoutSlots.map(slot => ({
           x: slot.x,
           y: slot.y,
           width: slot.width,
-          height: slot.height
+          height: slot.height,
+          shape: slot.shape || "rectangle"
         }))
       });
       frameLayoutForm.reset();
       frameLayoutSlots = [];
       selectedFrameSlot = -1;
       resizeFrameEditor();
-      setStatus($("frameLayoutStatus"), `Frame "${result.frameLayout.name}" berhasil disimpan.`);
-      await refreshFrameLayouts();
+      setStatus($("frameLayoutStatus"), `Layout "${result.frameLayout.name}" berhasil disimpan.`);
+      await refreshLayouts();
     } catch (error) {
       setStatus($("frameLayoutStatus"), error.message, true);
     } finally {
