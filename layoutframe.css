@@ -434,3 +434,8 @@
   background:#f8f5f9;
 }
 .layout-size-guide li span{color:var(--muted);font-size:.84rem}
+.admin-status.is-pending{
+  background:#fff8df;
+  color:#755500;
+  font-weight:600;
+}

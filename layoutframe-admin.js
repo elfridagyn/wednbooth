@@ -3,6 +3,21 @@
   const apiUrl = "/api/layoutframes";
   const maxPngBytes = 4 * 1024 * 1024;
   const photoAreaShapes = new Set(["rectangle", "oval", "star", "heart"]);
+  let pendingWrites = 0;
+
+  window.addEventListener("beforeunload", event => {
+    if (!pendingWrites) return;
+    event.preventDefault();
+    event.returnValue = "";
+  });
+
+  function beginPendingWrite() {
+    pendingWrites++;
+  }
+
+  function finishPendingWrite() {
+    pendingWrites = Math.max(0, pendingWrites - 1);
+  }
 
   function tracePhotoArea(context, shape, x, y, width, height) {
     context.beginPath();
@@ -35,10 +50,11 @@
     }
   }
 
-  function setStatus(element, message, isError = false) {
+  function setStatus(element, message, isError = false, isPending = false) {
     element.textContent = message;
     element.classList.toggle("is-error", isError);
-    element.classList.toggle("is-success", Boolean(message) && !isError);
+    element.classList.toggle("is-pending", isPending);
+    element.classList.toggle("is-success", Boolean(message) && !isError && !isPending);
   }
 
   async function request(body, method = "POST") {
@@ -507,7 +523,9 @@
     if (!file || !templateImage || !slots.length) return;
     const submit = $("saveLayout");
     submit.disabled = true;
-    setStatus($("saveStatus"), "Menerbitkan layout...");
+    beginPendingWrite();
+    layoutForm.setAttribute("aria-busy", "true");
+    setStatus($("saveStatus"), "Layout belum terunggah. Sedang mengunggah—jangan refresh atau tutup halaman; tunggu konfirmasi berhasil.", false, true);
     try {
       const pngBase64 = await readPngBase64(file);
       const result = await request({
@@ -535,6 +553,8 @@
     } catch (error) {
       setStatus($("saveStatus"), error.message, true);
     } finally {
+      layoutForm.removeAttribute("aria-busy");
+      finishPendingWrite();
       updateLayoutControls();
     }
   });
@@ -743,7 +763,9 @@
     if (!dimensions || !frameLayoutSlots.length) return;
     const submit = $("saveFrameLayout");
     submit.disabled = true;
-    setStatus($("frameLayoutStatus"), "Menyimpan layout...");
+    beginPendingWrite();
+    frameLayoutForm.setAttribute("aria-busy", "true");
+    setStatus($("frameLayoutStatus"), "Layout belum tersimpan. Sedang menyimpan—jangan refresh atau tutup halaman; tunggu konfirmasi berhasil.", false, true);
     try {
       const result = await request({
         action: "createFrameLayout",
@@ -767,6 +789,8 @@
     } catch (error) {
       setStatus($("frameLayoutStatus"), error.message, true);
     } finally {
+      frameLayoutForm.removeAttribute("aria-busy");
+      finishPendingWrite();
       updateFrameLayoutControls();
     }
   });
@@ -826,7 +850,14 @@
       const file = input.files[0];
       const submit = form.querySelector('[type="submit"]');
       submit.disabled = true;
-      setStatus(status, type === "frame" ? "Mengunggah frame..." : "Mengunggah sticker...");
+      beginPendingWrite();
+      form.setAttribute("aria-busy", "true");
+      setStatus(
+        status,
+        `${type === "frame" ? "Frame" : "Sticker"} belum terunggah. Sedang mengunggah—jangan refresh atau tutup halaman; tunggu konfirmasi berhasil.`,
+        false,
+        true
+      );
       try {
         const imageBase64 = await readAssetBase64(file, type);
         const result = await request({
@@ -846,6 +877,8 @@
       } catch (error) {
         setStatus(status, error.message, true);
       } finally {
+        form.removeAttribute("aria-busy");
+        finishPendingWrite();
         submit.disabled = false;
       }
     });

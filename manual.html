@@ -48,6 +48,7 @@ main .card{flex:0 0 150px;display:flex;flex-direction:column;align-items:center;
 .paper::after{content:"wednbOOth";position:absolute;bottom:8px;left:0;right:0;font:800 10px var(--font);font-style:normal}
 .card:hover .paper{transform:translateY(-8px) rotate(-2deg)}
 .card b{font-size:1.05rem}
+.card small{margin-top:-8px;color:#59666c;font-size:.82rem;font-weight:600}
 main .arrow{flex:0 0 48px;height:48px;padding:0;background:#fff;border:2px solid var(--purple-deep);color:var(--purple-deep);font-size:1.6rem}
 main #tabs button{background:#fff;font-family:var(--font);padding:10px 22px}
 main #tabs button[aria-pressed=true]{background:var(--purple-deep);color:#fff}
@@ -485,10 +486,11 @@ main .hang{z-index:0}
 <script>
 const $ = id => document.getElementById(id);
 const video = $("video"), cv = $("cv"), ctx = cv.getContext("2d");
-// [nama, jumlah foto, rasio foto, kolom, kategori]
+// [nama, jumlah foto, rasio foto, kolom, kategori, label jumlah foto]
 const LAYOUTS = [
-  ["1 Foto",1,16/9,1,"Single"], ["2 Foto",2,4/3,1,"Strip"], ["3 Foto",3,4/3,1,"Strip"],
-  ["3 Tegak",3,6/7,1,"Strip"], ["4 Foto",4,4/3,1,"Strip"], ["4 Grid",4,3/4,2,"Grid"], ["6 Grid",6,4/3,2,"Grid"]
+  ["Polaroid",1,16/9,1,"Single","1 Foto"], ["Double",2,4/3,1,"Strip","2 Foto"],
+  ["Triple",3,4/3,1,"Strip","3 Foto"], ["Triple Tegak",3,6/7,1,"Strip","3 Foto"],
+  ["Quad",4,4/3,1,"Strip","4 Foto"], ["Grid 4",4,3/4,2,"Grid","4 Foto"], ["Grid 6",6,4/3,2,"Grid","6 Foto"]
 ];
 const layoutLoadStatus = $("layoutLoadStatus");
 let layout, shots = [], slot = 0, timer = 0, facing = "user", stream, busy = false;
@@ -720,13 +722,13 @@ async function go(n) {
 document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => !busy && go(+b.dataset.go));
 
 // 1. Layout
-LAYOUTS.forEach(([name,count,ratio,cols,cat]) => {
+LAYOUTS.forEach(([name,count,ratio,cols,cat,photoLabel]) => {
   const card = button("layouts", "", () => chooseBuiltInLayout(name,count,ratio,cols));
   const w = count === 1 ? 110 : cols > 1 ? 52 : count === 4 ? 56 : 66;
   card.className = "card"; card.dataset.cat = cat;
   card.innerHTML = `<span class="frame"><span class="paper" style="--w:${w}px;grid-template-columns:repeat(${cols},auto)">` +
     `<i style="aspect-ratio:${ratio}"></i>`.repeat(count) +
-    `</span></span><b>${name}</b>`;
+    `</span></span><b>${name}</b><small>${photoLabel}</small>`;
 });
 async function loadCustomLayouts() {
   try {
