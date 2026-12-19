@@ -52,3 +52,62 @@
     else { clearInterval(t); stage.classList.add('is-live'); count.textContent = '✓'; }
   }, 300);
 })();
+
+(function () {
+  const grid = document.getElementById('insta-grid');
+  if (!grid) return;
+
+  // Isi dengan URL feed dari Behold.so (contoh: https://feeds.behold.so/XXXXXXXX)
+  const FEED_URL = 'https://feeds.behold.so/WVs9TgO0F1jantRngWID';
+  const PROFILE = 'https://instagram.com/wednbooth';
+  const LIMIT = 8;
+
+  function showFallback() {
+    grid.innerHTML = '';
+    ['Say cheese ✦', 'Keep the memories ✦', 'Strike a pose ✦', 'See us on Instagram ✦'].forEach(t => {
+      const a = document.createElement('a');
+      a.className = 'insta-card placeholder';
+      a.href = PROFILE; a.target = '_blank'; a.rel = 'noreferrer';
+      a.textContent = t;
+      grid.appendChild(a);
+    });
+  }
+
+  function render(posts) {
+    grid.innerHTML = '';
+    posts.slice(0, LIMIT).forEach(p => {
+      const img = p.sizes?.medium?.mediaUrl || p.thumbnailUrl || p.mediaUrl;
+      if (!img) return;
+      const a = document.createElement('a');
+      a.className = 'insta-card';
+      a.href = p.permalink; a.target = '_blank'; a.rel = 'noreferrer';
+
+      const im = document.createElement('img');
+      im.src = img; im.loading = 'lazy'; im.decoding = 'async';
+      im.alt = (p.caption || 'Instagram post from @wednbooth').slice(0, 120);
+      a.appendChild(im);
+
+      if (p.mediaType === 'VIDEO' || p.mediaType === 'CAROUSEL_ALBUM') {
+        const b = document.createElement('span');
+        b.className = 'badge';
+        b.textContent = p.mediaType === 'VIDEO' ? 'Reel' : 'Album';
+        a.appendChild(b);
+      }
+      if (p.caption) {
+        const c = document.createElement('span');
+        c.className = 'cap';
+        c.textContent = p.caption;
+        a.appendChild(c);
+      }
+      grid.appendChild(a);
+    });
+    if (!grid.children.length) showFallback();
+  }
+
+  if (!FEED_URL) { showFallback(); return; }
+
+  fetch(FEED_URL)
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(d => render(Array.isArray(d) ? d : (d.posts || [])))
+    .catch(showFallback);
+})();

@@ -2953,3 +2953,20 @@ html.touch-device .flip-camera-btn { display: grid; }
     transform: none;
     -webkit-transform: none;
 }
+
+/* NAV: tepi bawah bergelombang */
+:root{--wave-h:14px}
+
+.nav{
+  padding-bottom:var(--wave-h);
+  margin-bottom:calc(var(--wave-h) * -1);   /* supaya layout di bawahnya tidak bergeser */
+
+  -webkit-mask:
+    linear-gradient(#000,#000) top/100% calc(100% - var(--wave-h) + 1px) no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 14'%3E%3Cpath d='M0 0H60V7C50 14 40 14 30 7C20 0 10 0 0 7Z'/%3E%3C/svg%3E") bottom/60px var(--wave-h) repeat-x;
+          mask:
+    linear-gradient(#000,#000) top/100% calc(100% - var(--wave-h) + 1px) no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 14'%3E%3Cpath d='M0 0H60V7C50 14 40 14 30 7C20 0 10 0 0 7Z'/%3E%3C/svg%3E") bottom/60px var(--wave-h) repeat-x;
+}
+
+html{scroll-padding-top:86px}   /* tinggi nav bertambah 14px, jadi anchor ikut digeser */
