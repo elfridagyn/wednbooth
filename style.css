@@ -2179,10 +2179,15 @@ footer {
 }
 
 .app-footer {
+    position: sticky;
+    top: 0;
+    z-index: 20;
     margin-top: 0;
-    padding: 0;
+    padding: env(safe-area-inset-top, 0px) 0 0;
     background: rgba(247, 213, 219, 0.6);
     backdrop-filter: blur(10px);
+    color: var(--ink);
+    font-family: var(--font);
     font-size: 0.75rem;
 }
 
@@ -2205,6 +2210,25 @@ footer {
 
 .app-footer span {
     color: var(--purple-deep);
+}
+
+.app-footer .foot-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 18px;
+}
+
+.app-footer .foot-links a {
+    color: inherit;
+    font-family: inherit;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.app-footer .foot-links a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
 .footer-content p {
