@@ -261,17 +261,9 @@ main .hang{z-index:0}
 #manualQrStatus.is-error{color:#b00020}
 #manualQrLink{display:block;margin-top:8px;color:inherit;font-size:.8rem;overflow-wrap:anywhere}
 .manual-qr-close{float:right;margin:-12px -12px 4px;padding:4px 10px;border:0;border-radius:50%;background:#ffffffb8;color:var(--ink);font-size:1.25rem;cursor:pointer}
-.printout-stage{position:relative;isolation:isolate;width:min(420px,100%);height:clamp(450px,68vh,620px);margin:18px auto 12px}
-.printout-paper{position:absolute;z-index:3;top:148px;left:50%;width:max-content;max-width:90%;transform:translate(-50%,0)}
+.printout-stage{position:relative;isolation:isolate;width:min(420px,100%);margin:18px auto 12px}
+.printout-paper{position:relative;z-index:3;width:max-content;max-width:90%;margin:0 auto}
 .printout-paper img{display:block;width:auto;height:auto;max-width:100%;max-height:clamp(220px,48vh,420px);object-fit:contain;border-radius:0}
-.printout-printer{position:absolute;z-index:2;top:10px;left:50%;width:min(290px,94%);height:150px;transform:translateX(-50%) scale(.82);transform-origin:top center;filter:drop-shadow(0 14px 12px #35264635)}
-.printer-body{position:absolute;inset:0 0 auto;height:104px;border:2px solid #fff9;border-radius:26px;background:linear-gradient(155deg,#d9bce3 0%,#bd8dce 54%,#a874bf 100%);box-shadow:inset 0 3px 4px #fff9,inset 0 -7px 10px #744b8b45,0 5px 9px #5b3b6940}
-.printer-light{position:absolute;top:38px;left:22px;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff827a,#ff2d36 62%,#d60020);box-shadow:0 2px 6px #9b183d66, inset 0 1px 2px #fff8}
-.printer-button{position:absolute;top:25px;right:20px;width:48px;height:48px;border:6px solid #332a37;border-radius:50%;background:radial-gradient(circle at 36% 30%,#fff 0 4%,#e8d8ee 10%,#b993c8 68%,#875a9b 100%);box-shadow:0 3px 5px #392c443d,inset 0 2px 4px #fff9}
-.printer-button::after{content:"";position:absolute;top:3px;left:4px;width:5px;height:5px;border-radius:50%;background:#fff}
-.printer-tray{position:absolute;top:108px;left:2%;width:96%;height:38px;border:4px solid #fff;border-radius:999px;background:linear-gradient(180deg,#f9ffff,#c9d4d8 55%,#a6b3b9);box-shadow:inset 0 2px 3px #71818a66,0 3px 7px #3b2e4933}
-.printer-slot{position:absolute;top:6px;left:12%;width:76%;height:18px;border:1px solid #607077;border-radius:999px;background:linear-gradient(180deg,#4c5c61,#1d292d 75%);box-shadow:inset 0 2px 3px #101719}
-#s4:not(.is-result-ready) .printout-paper{visibility:hidden}
 .manual-print-animation-viewport{position:fixed;inset:0;z-index:20;overflow:hidden;pointer-events:none}
 .manual-printed-strip{position:absolute;display:block;max-width:none;border-radius:0;box-shadow:none;transform-origin:top center;backface-visibility:hidden;will-change:transform,clip-path,opacity}
 .new-badge{position:absolute;top:6px;right:6px;z-index:2;padding:3px 8px;border-radius:999px;background:#a32150;color:#fff;font:800 .68rem var(--font);letter-spacing:.04em;line-height:1.2}
@@ -475,10 +467,6 @@ main .hang{z-index:0}
   <h1>Your Strip is Ready</h1>
   <div class="printout-stage">
     <div class="printout-paper"><img id="result" alt="Hasil photobooth"></div>
-    <div class="printout-printer" aria-hidden="true">
-      <div class="printer-body"><span class="printer-light"></span><span class="printer-button"></span></div>
-      <div class="printer-tray"><span class="printer-slot"></span></div>
-    </div>
   </div>
   <div class="row"><button id="download">Download PNG</button><button id="downloadQr" type="button">QR Download</button></div>
 </section>
@@ -638,8 +626,8 @@ async function animateManualPrintedStrip() {
     return true;
   }
 
-  const outputSlot = document.querySelector(".printer-tray");
-  if (!outputSlot) {
+  const printoutStage = document.querySelector(".printout-stage");
+  if (!printoutStage) {
     showFinalResult();
     return true;
   }
@@ -656,8 +644,8 @@ async function animateManualPrintedStrip() {
     return true;
   }
   const targetRect = result.getBoundingClientRect();
-  const slotRect = outputSlot.getBoundingClientRect();
-  if (!slotRect.width || !targetRect.width || !targetRect.height) {
+  const stageRect = printoutStage.getBoundingClientRect();
+  if (!stageRect.width || !targetRect.width || !targetRect.height) {
     showFinalResult();
     return true;
   }
@@ -679,8 +667,8 @@ async function animateManualPrintedStrip() {
   context.drawImage(cv, 0, 0);
 
   const revealHeight = Math.min(14, targetRect.height * 0.06);
-  const startTop = slotRect.bottom - revealHeight;
-  const translateX = slotRect.left + (slotRect.width - targetRect.width) / 2 - targetRect.left;
+  const startTop = targetRect.top - revealHeight;
+  const translateX = stageRect.left + (stageRect.width - targetRect.width) / 2 - targetRect.left;
   const translateY = startTop - targetRect.top;
   const startTransform = `translate3d(${translateX}px, ${translateY}px, 0)`;
   const startClipPath = "inset(0 0 94% 0)";
