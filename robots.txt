@@ -2,4 +2,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://wednbooth.netlify.app/sitemap.xml
+Sitemap: https://wednbooth.my.id/sitemap.xml
